@@ -38,6 +38,17 @@ describe('renderMenu', () => {
     expect(container.textContent).toBe('Karta jest pusta — dodaj pierwsze danie.');
   });
 
+  it('renders a custom emptyMessage when provided and the dish list is empty', () => {
+    const container = document.createElement('div');
+
+    renderMenu(container, [], 'Brak dań pasujących do wyszukiwania.');
+
+    expect(container.querySelectorAll('.dish')).toHaveLength(0);
+    expect(container.querySelector('.menu-empty')?.textContent).toBe(
+      'Brak dań pasujących do wyszukiwania.',
+    );
+  });
+
   it('replaces previous content when rendered again', () => {
     const container = document.createElement('div');
 
