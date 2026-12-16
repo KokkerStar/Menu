@@ -2,11 +2,15 @@ import { type Dish, formatIngredients } from '../domain/dish';
 
 const EMPTY_MENU_MESSAGE = 'Karta jest pusta — dodaj pierwsze danie.';
 
-export function renderMenu(container: HTMLElement, dishes: Dish[]): void {
+export function renderMenu(
+  container: HTMLElement,
+  dishes: Dish[],
+  emptyMessage: string = EMPTY_MENU_MESSAGE,
+): void {
   if (dishes.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'menu-empty';
-    empty.textContent = EMPTY_MENU_MESSAGE;
+    empty.textContent = emptyMessage;
     container.replaceChildren(empty);
     return;
   }
