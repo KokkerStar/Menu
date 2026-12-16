@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import type { Dish } from '../domain/dish';
+import { renderAddDishForm } from './addDishForm';
+
+function submitForm(container: HTMLElement): void {
+  const form = container.querySelector('form');
+  if (!form) {
+    throw new Error('Expected form element');
+  }
+
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+
+describe('renderAddDishForm', () => {
+  it('renders labeled name input, ingredients textarea, and submit button', () => {
+    const container = document.createElement('div');
+    renderAddDishForm(container, vi.fn());
+
+    const labels = Array.from(container.querySelectorAll('label'));
+    const nameLabel = labels.find((label) => label.textContent === 'Nazwa dania');
+    const ingredientsLabel = labels.find(
+      (label) => label.textContent === 'Składniki (oddziel przecinkami)',
+    );
+
+    expect(nameLabel).toBeDefined();
+    expect(ingredientsLabel).toBeDefined();
+
+    const nameInput = container.querySelector<HTMLInputElement>(`#${nameLabel?.htmlFor}`);
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>(
+      `#${ingredientsLabel?.htmlFor}`,
+    );
+    const submitButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+    expect(nameInput?.tagName).toBe('INPUT');
+    expect(ingredientsInput?.tagName).toBe('TEXTAREA');
+    expect(submitButton?.textContent).toBe('Dodaj');
+  });
+
+  it('calls onAdd with the created dish and clears the form on valid submit', () => {
+    const container = document.createElement('div');
+    const onAdd = vi.fn<(dish: Dish) => void>();
+    renderAddDishForm(container, onAdd);
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+    expect(nameInput).not.toBeNull();
+    expect(ingredientsInput).not.toBeNull();
+
+    nameInput!.value = '  Jajecznica  ';
+    ingredientsInput!.value = ' jajka, , masło ,sól';
+
+    submitForm(container);
+
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    const addedDish = onAdd.mock.calls[0][0];
+    expect(addedDish.id.trim().length).toBeGreaterThan(0);
+    expect(addedDish.name).toBe('Jajecznica');
+    expect(addedDish.ingredients).toEqual(['jajka', 'masło', 'sól']);
+
+    expect(nameInput!.value).toBe('');
+    expect(ingredientsInput!.value).toBe('');
+    expect(container.querySelector('.form-error')?.textContent).toBe('');
+  });
+
+  it('allows adding a dish with empty ingredients', () => {
+    const container = document.createElement('div');
+    const onAdd = vi.fn<(dish: Dish) => void>();
+    renderAddDishForm(container, onAdd);
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    nameInput!.value = 'Herbata';
+
+    submitForm(container);
+
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd.mock.calls[0][0].name).toBe('Herbata');
+    expect(onAdd.mock.calls[0][0].ingredients).toEqual([]);
+  });
+
+  it('shows validation error below the form and does not call onAdd when name is empty', () => {
+    const container = document.createElement('div');
+    const onAdd = vi.fn<(dish: Dish) => void>();
+    renderAddDishForm(container, onAdd);
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+
+    nameInput!.value = '   ';
+    ingredientsInput!.value = 'jajka, masło';
+
+    submitForm(container);
+
+    expect(onAdd).not.toHaveBeenCalled();
+
+    const error = container.querySelector<HTMLElement>('.form-error');
+    expect(error).not.toBeNull();
+    expect(error!.hidden).toBe(false);
+    expect(error!.textContent).toBe('Podaj nazwę dania.');
+    expect(ingredientsInput!.value).toBe('jajka, masło');
+  });
+
+  it('clears the validation error after a subsequent valid submit', () => {
+    const container = document.createElement('div');
+    const onAdd = vi.fn<(dish: Dish) => void>();
+    renderAddDishForm(container, onAdd);
+
+    submitForm(container);
+    const error = container.querySelector<HTMLElement>('.form-error');
+    expect(error?.textContent).toBe('Podaj nazwę dania.');
+    expect(error?.hidden).toBe(false);
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    nameInput!.value = 'Naleśniki';
+    submitForm(container);
+
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(error?.textContent).toBe('');
+    expect(error?.hidden).toBe(true);
+  });
+});
