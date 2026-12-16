@@ -1,0 +1,80 @@
+import { createDish, type Dish } from '../domain/dish';
+
+export function renderAddDishForm(
+  container: HTMLElement,
+  onAdd: (dish: Dish) => void,
+): void {
+  const heading = document.createElement('h2');
+  heading.className = 'add-dish-heading';
+  heading.textContent = 'Dodaj danie';
+
+  const form = document.createElement('form');
+  form.className = 'add-dish-form';
+  form.noValidate = true;
+
+  const nameField = document.createElement('div');
+  nameField.className = 'form-field';
+
+  const nameLabel = document.createElement('label');
+  nameLabel.className = 'form-label';
+  nameLabel.htmlFor = 'dish-name-input';
+  nameLabel.textContent = 'Nazwa dania';
+
+  const nameInput = document.createElement('input');
+  nameInput.className = 'form-input';
+  nameInput.id = 'dish-name-input';
+  nameInput.name = 'name';
+  nameInput.type = 'text';
+  nameInput.autocomplete = 'off';
+
+  nameField.append(nameLabel, nameInput);
+
+  const ingredientsField = document.createElement('div');
+  ingredientsField.className = 'form-field';
+
+  const ingredientsLabel = document.createElement('label');
+  ingredientsLabel.className = 'form-label';
+  ingredientsLabel.htmlFor = 'dish-ingredients-input';
+  ingredientsLabel.textContent = 'Składniki (oddziel przecinkami)';
+
+  const ingredientsInput = document.createElement('textarea');
+  ingredientsInput.className = 'form-textarea';
+  ingredientsInput.id = 'dish-ingredients-input';
+  ingredientsInput.name = 'ingredients';
+  ingredientsInput.rows = 3;
+
+  ingredientsField.append(ingredientsLabel, ingredientsInput);
+
+  const submitButton = document.createElement('button');
+  submitButton.className = 'add-dish-submit';
+  submitButton.type = 'submit';
+  submitButton.textContent = 'Dodaj';
+
+  form.append(nameField, ingredientsField, submitButton);
+
+  const errorMessage = document.createElement('p');
+  errorMessage.className = 'form-error';
+  errorMessage.setAttribute('role', 'alert');
+  errorMessage.hidden = true;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const result = createDish(nameInput.value, ingredientsInput.value, crypto.randomUUID());
+    if ('error' in result) {
+      errorMessage.textContent = result.error;
+      errorMessage.hidden = false;
+      nameInput.setAttribute('aria-invalid', 'true');
+      return;
+    }
+
+    errorMessage.textContent = '';
+    errorMessage.hidden = true;
+    nameInput.removeAttribute('aria-invalid');
+    nameInput.value = '';
+    ingredientsInput.value = '';
+    onAdd(result);
+  });
+
+  container.replaceChildren(heading, form, errorMessage);
+}

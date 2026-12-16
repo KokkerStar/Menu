@@ -8,6 +8,30 @@ export function formatIngredients(ingredients: string[]): string {
   return ingredients.join(', ');
 }
 
+export function parseIngredients(text: string): string[] {
+  return text
+    .split(/[,\r\n]+/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
+export function createDish(
+  name: string,
+  ingredientsText: string,
+  id: string,
+): Dish | { error: string } {
+  const trimmedName = name.trim();
+  if (trimmedName.length === 0) {
+    return { error: 'Podaj nazwę dania.' };
+  }
+
+  return {
+    id,
+    name: trimmedName,
+    ingredients: parseIngredients(ingredientsText),
+  };
+}
+
 export function sampleDishes(): Dish[] {
   return [
     {
