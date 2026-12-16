@@ -1,0 +1,57 @@
+# PLAN — Menu
+
+## Cel
+
+Osobista karta menu w przeglądarce, na komputerze i telefonie. Dodaję do niej dania, które znam, a gdy nie wiem, co zjeść, mogę przejrzeć kartę albo wylosować danie.
+
+## Użytkownicy
+
+- Na start tylko ja (właściciel).
+- Bez kont i logowania. Dane zostają w przeglądarce na danym urządzeniu.
+
+## MVP (pierwsza wersja)
+
+1. **Karta menu.** Lista dań w stylu karty z restauracji: wyraźna nazwa, a pod nią mniejszym drukiem składniki.
+2. **Dodawanie dania.** Prosty formularz z nazwą i składnikami. Dane zapisują się lokalnie (`localStorage`) i zostają po odświeżeniu strony.
+3. **Pomoc w wyborze.** Wyszukiwanie lub filtrowanie po nazwie i składniku oraz przycisk „Wylosuj danie”.
+4. **Wygląd.** Estetyczny, czytelny i responsywny, także na telefonie.
+5. **Hosting.** GitHub Pages, wdrażany automatycznie z `main`.
+
+## Model danych (MVP)
+
+```ts
+type Dish = {
+  id: string;            // unikalny identyfikator (np. crypto.randomUUID())
+  name: string;          // nazwa dania, niepusta
+  ingredients: string[]; // lista składników, każdy jako osobny napis
+};
+```
+
+Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „przygotowanie na przyszłość”: dzięki temu później łatwo zrobić z nich listę zakupów. Dane w `localStorage` mają wersjonowany klucz (`menu.dishes.v1`), więc w razie zmiany formatu można je przenieść do nowej wersji.
+
+## Zadania
+
+| # | Zadanie | Opis |
+|---|---------|------|
+| T01 | Szkielet aplikacji | Vite + TS, Vitest, ESLint, CI w GitHub Actions, jeden przykładowy test. → `docs/tasks/T01-szkielet.md` |
+| T02 | Karta menu | Model `Dish`, zapis i odczyt z `localStorage`, przykładowe dania, wyświetlanie karty. → `docs/tasks/T02-karta-menu.md` |
+| T03 | Dodawanie dania | Formularz dodawania z walidacją, zapis i odświeżenie karty. → `docs/tasks/T03-dodawanie-dania.md` |
+| T04 | Wybór posiłku | Wyszukiwarka lub filtr po nazwie i składniku, przycisk „Wylosuj danie”. *(specyfikacja później)* |
+| T05 | Edycja i usuwanie | Edycja i usuwanie dania. *(specyfikacja później)* |
+| T06 | GitHub Pages | Workflow wdrożenia na GitHub Pages. *(specyfikacja później)* |
+
+Specyfikacje T04–T06 powstaną po zakończeniu T01–T03, żeby uwzględnić to, czego się nauczymy.
+
+## Przyszły kierunek (NIE w MVP)
+
+Zapisuję te pomysły tylko po to, żeby nie zamknąć sobie drogi. **Nie budujemy ich teraz** i nie dodajemy do nich kodu „na zapas”.
+
+- **Lista zakupów.** Zaznaczam dania na tydzień, a aplikacja zbiera ich składniki w jedną listę.
+- **Lodówka.** Wpisuję, co mam po zakupach, a karta podpowiada, co mogę ugotować z tego, co już jest w domu.
+- Później ewentualnie: ilości składników, kategorie dań, eksport i import JSON (kopia zapasowa, przenoszenie między urządzeniami).
+
+Do tych funkcji wystarczy, że składniki są listą napisów i że dane mają wersję.
+
+## Poza zakresem MVP
+
+Logowanie, serwer, baza danych, synchronizacja między urządzeniami, zdjęcia dań.
