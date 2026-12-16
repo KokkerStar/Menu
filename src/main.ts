@@ -1,8 +1,10 @@
 import './style.css';
 import { appTitle } from './domain/appTitle';
+import { removeDish, updateDish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import { loadDishes, saveDishes } from './storage/dishStorage';
 import { renderAddDishForm } from './ui/addDishForm';
+import { renderEditDishForm } from './ui/editDishForm';
 import { renderMenu } from './ui/menuView';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
@@ -39,13 +41,65 @@ if (app) {
 
   let dishes = loadDishes(window.localStorage);
   let query = '';
+  let editingId: string | null = null;
 
   const getVisibleDishes = () => filterDishes(dishes, query);
 
   const updateMenu = () => {
     const visibleDishes = getVisibleDishes();
     const emptyMessage = dishes.length > 0 ? EMPTY_SEARCH_MESSAGE : undefined;
-    renderMenu(menuList, visibleDishes, emptyMessage);
+    renderMenu(menuList, visibleDishes, emptyMessage, {
+      onEdit: (id) => {
+        editingId = id;
+        updateMenu();
+        menuList.querySelector<HTMLInputElement>('#edit-dish-name-input')?.focus();
+      },
+      onDelete: (id) => {
+        const dish = dishes.find((item) => item.id === id);
+        if (!dish) {
+          return;
+        }
+        if (!window.confirm(`Usunąć „${dish.name}”?`)) {
+          return;
+        }
+        dishes = removeDish(dishes, id);
+        if (editingId === id) {
+          editingId = null;
+        }
+        saveDishes(window.localStorage, dishes);
+        updateMenu();
+      },
+    });
+
+    if (editingId !== null) {
+      const editingDish = visibleDishes.find((dish) => dish.id === editingId);
+      const editingArticle = Array.from(
+        menuList.querySelectorAll<HTMLElement>('article.dish'),
+      ).find((article) => article.dataset.dishId === editingId);
+
+      if (editingDish && editingArticle) {
+        editingArticle.classList.add('dish--editing');
+        renderEditDishForm(
+          editingArticle,
+          editingDish,
+          (name, ingredientsText) => {
+            const result = updateDish(dishes, editingDish.id, name, ingredientsText);
+            if ('error' in result) {
+              return result.error;
+            }
+            dishes = result;
+            editingId = null;
+            saveDishes(window.localStorage, dishes);
+            updateMenu();
+            return null;
+          },
+          () => {
+            editingId = null;
+            updateMenu();
+          },
+        );
+      }
+    }
   };
 
   renderSearchBar(searchContainer, (nextQuery) => {

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Dish } from '../domain/dish';
 import { renderAddDishForm } from './addDishForm';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function submitForm(container: HTMLElement): void {
   const form = container.querySelector('form');
@@ -117,5 +121,26 @@ describe('renderAddDishForm', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(error?.textContent).toBe('');
     expect(error?.hidden).toBe(true);
+  });
+
+  it('adds a dish when crypto.randomUUID is unavailable', () => {
+    vi.stubGlobal('crypto', {});
+
+    const container = document.createElement('div');
+    const onAdd = vi.fn<(dish: Dish) => void>();
+    renderAddDishForm(container, onAdd);
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+    nameInput!.value = 'Kanapki';
+    ingredientsInput!.value = 'chleb, masło, ser';
+
+    submitForm(container);
+
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    const addedDish = onAdd.mock.calls[0][0];
+    expect(addedDish.id).toMatch(/^id-[a-z0-9]+-[a-z0-9]+$/);
+    expect(addedDish.name).toBe('Kanapki');
+    expect(addedDish.ingredients).toEqual(['chleb', 'masło', 'ser']);
   });
 });

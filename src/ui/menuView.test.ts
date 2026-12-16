@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Dish } from '../domain/dish';
 import { renderMenu } from './menuView';
 
@@ -77,5 +77,48 @@ describe('renderMenu', () => {
       '<img src=x onerror=alert(1)>',
     );
     expect(container.querySelector('.dish-ingredients')?.textContent).toBe('<b>sól</b>');
+  });
+
+  it('does not render action buttons when actions are omitted', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [{ id: '1', name: 'Jajecznica', ingredients: ['jajka'] }];
+
+    renderMenu(container, dishes);
+
+    expect(container.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('renders Edit and Delete buttons with aria-label and invokes callbacks with dish id when actions are provided', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'dish-1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: 'dish-2', name: 'Tosty', ingredients: ['chleb', 'ser'] },
+    ];
+    const onEdit = vi.fn<(id: string) => void>();
+    const onDelete = vi.fn<(id: string) => void>();
+
+    renderMenu(container, dishes, undefined, { onEdit, onDelete });
+
+    const articles = container.querySelectorAll('article.dish');
+    expect(articles).toHaveLength(2);
+
+    const firstButtons = articles[0].querySelectorAll('button');
+    expect(firstButtons).toHaveLength(2);
+    expect(firstButtons[0].textContent).toBe('Edytuj');
+    expect(firstButtons[0].getAttribute('aria-label')).toBe('Edytuj: Jajecznica');
+    expect(firstButtons[1].textContent).toBe('Usuń');
+    expect(firstButtons[1].getAttribute('aria-label')).toBe('Usuń: Jajecznica');
+
+    const secondButtons = articles[1].querySelectorAll('button');
+    expect(secondButtons[0].getAttribute('aria-label')).toBe('Edytuj: Tosty');
+    expect(secondButtons[1].getAttribute('aria-label')).toBe('Usuń: Tosty');
+
+    firstButtons[0].click();
+    secondButtons[1].click();
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith('dish-1');
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledWith('dish-2');
   });
 });

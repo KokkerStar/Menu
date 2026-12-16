@@ -8,6 +8,10 @@ export function formatIngredients(ingredients: string[]): string {
   return ingredients.join(', ');
 }
 
+export function ingredientsToText(ingredients: string[]): string {
+  return ingredients.join(', ');
+}
+
 export function parseIngredients(text: string): string[] {
   return text
     .split(/[,\r\n]+/)
@@ -30,6 +34,24 @@ export function createDish(
     name: trimmedName,
     ingredients: parseIngredients(ingredientsText),
   };
+}
+
+export function updateDish(
+  dishes: Dish[],
+  id: string,
+  name: string,
+  ingredientsText: string,
+): Dish[] | { error: string } {
+  const updated = createDish(name, ingredientsText, id);
+  if ('error' in updated) {
+    return updated;
+  }
+
+  return dishes.map((dish) => (dish.id === id ? updated : dish));
+}
+
+export function removeDish(dishes: Dish[], id: string): Dish[] {
+  return dishes.filter((dish) => dish.id !== id);
 }
 
 export function sampleDishes(): Dish[] {
