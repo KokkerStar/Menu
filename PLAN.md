@@ -36,11 +36,12 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T01 ✅ | Szkielet aplikacji | Vite + TS, Vitest, ESLint, CI w GitHub Actions, jeden przykładowy test. → `docs/tasks/T01-szkielet.md` |
 | T02 ✅ | Karta menu | Model `Dish`, zapis i odczyt z `localStorage`, przykładowe dania, wyświetlanie karty. → `docs/tasks/T02-karta-menu.md` |
 | T03 ✅ | Dodawanie dania | Formularz dodawania z walidacją, zapis i odświeżenie karty. → `docs/tasks/T03-dodawanie-dania.md` |
-| T04 | Wybór posiłku | Wyszukiwarka po nazwie i składniku, przycisk „Wylosuj danie” (z widocznych dań). → `docs/tasks/T04-wybor-posilku.md` |
-| T05 | Edycja i usuwanie | Edycja w miejscu pozycji, usuwanie z potwierdzeniem, zapasowe generowanie id bez HTTPS. → `docs/tasks/T05-edycja-usuwanie.md` |
-| T06 | GitHub Pages | Automatyczna publikacja po merge do `main`, `README.md`. → `docs/tasks/T06-github-pages.md` |
+| T04 ✅ | Wybór posiłku | Wyszukiwarka po nazwie i składniku, przycisk „Wylosuj danie” (z widocznych dań). → `docs/tasks/T04-wybor-posilku.md` |
+| T05 ✅ | Edycja i usuwanie | Edycja w miejscu pozycji, usuwanie z potwierdzeniem, zapasowe generowanie id bez HTTPS. → `docs/tasks/T05-edycja-usuwanie.md` |
+| T06 ✅ | GitHub Pages | Automatyczna publikacja po merge do `main`, `README.md`. → `docs/tasks/T06-github-pages.md` |
+| T07 | Porządki | Szkic edycji nie znika przy odświeżeniu karty, aktualne akcje w `ci.yml`. → `docs/tasks/T07-porzadki.md` |
 
-Po T06 MVP jest gotowe. Kolejne kroki (np. lista zakupów) zaplanujemy osobno.
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Kolejne kroki (np. kopia zapasowa, lista zakupów) zaplanujemy osobno.
 
 ## Przyszły kierunek (NIE w MVP)
 
