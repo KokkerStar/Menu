@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import type { Dish } from '../domain/dish';
+import { renderEditDishForm } from './editDishForm';
+
+function submitForm(container: HTMLElement): void {
+  const form = container.querySelector('form');
+  if (!form) {
+    throw new Error('Expected form element');
+  }
+
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+
+describe('renderEditDishForm', () => {
+  const sampleDish: Dish = {
+    id: 'dish-1',
+    name: 'Jajecznica',
+    ingredients: ['jajka', 'masło', 'szczypiorek'],
+  };
+
+  it('renders labeled inputs pre-filled with dish data and Save/Cancel buttons', () => {
+    const container = document.createElement('div');
+    renderEditDishForm(container, sampleDish, () => null, vi.fn());
+
+    const labels = Array.from(container.querySelectorAll('label'));
+    const nameLabel = labels.find((label) => label.textContent === 'Nazwa dania');
+    const ingredientsLabel = labels.find(
+      (label) => label.textContent === 'Składniki (oddziel przecinkami)',
+    );
+
+    expect(nameLabel).toBeDefined();
+    expect(ingredientsLabel).toBeDefined();
+
+    const nameInput = container.querySelector<HTMLInputElement>(`#${nameLabel?.htmlFor}`);
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>(
+      `#${ingredientsLabel?.htmlFor}`,
+    );
+    const saveButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const cancelButton = container.querySelector<HTMLButtonElement>('button[type="button"]');
+
+    expect(nameInput?.tagName).toBe('INPUT');
+    expect(nameInput?.value).toBe('Jajecznica');
+    expect(ingredientsInput?.tagName).toBe('TEXTAREA');
+    expect(ingredientsInput?.value).toBe('jajka, masło, szczypiorek');
+    expect(saveButton?.textContent).toBe('Zapisz');
+    expect(cancelButton?.textContent).toBe('Anuluj');
+  });
+
+  it('calls onSave with edited values and keeps error hidden when save succeeds', () => {
+    const container = document.createElement('div');
+    const onSave = vi.fn<(name: string, ingredientsText: string) => string | null>(() => null);
+    const onCancel = vi.fn();
+
+    renderEditDishForm(container, sampleDish, onSave, onCancel);
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+    nameInput!.value = 'Omlet';
+    ingredientsInput!.value = 'jajka, mleko, ser';
+
+    submitForm(container);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith('Omlet', 'jajka, mleko, ser');
+    expect(onCancel).not.toHaveBeenCalled();
+
+    const error = container.querySelector<HTMLElement>('.form-error');
+    expect(error?.hidden).toBe(true);
+    expect(error?.textContent).toBe('');
+  });
+
+  it('displays error returned by onSave via textContent and clears it on next valid submit', () => {
+    const container = document.createElement('div');
+    const onSave = vi
+      .fn<(name: string, ingredientsText: string) => string | null>()
+      .mockReturnValueOnce('Podaj nazwę dania.')
+      .mockReturnValueOnce(null);
+
+    renderEditDishForm(container, sampleDish, onSave, vi.fn());
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    nameInput!.value = '   ';
+    submitForm(container);
+
+    const error = container.querySelector<HTMLElement>('.form-error');
+    expect(error).not.toBeNull();
+    expect(error!.hidden).toBe(false);
+    expect(error!.textContent).toBe('Podaj nazwę dania.');
+    expect(nameInput!.getAttribute('aria-invalid')).toBe('true');
+
+    nameInput!.value = 'Jajecznica na maśle';
+    submitForm(container);
+
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(error!.hidden).toBe(true);
+    expect(error!.textContent).toBe('');
+    expect(nameInput!.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('renders error text safely without parsing HTML', () => {
+    const container = document.createElement('div');
+    renderEditDishForm(
+      container,
+      sampleDish,
+      () => '<img src=x onerror=alert(1)>',
+      vi.fn(),
+    );
+
+    submitForm(container);
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.form-error')?.textContent).toBe(
+      '<img src=x onerror=alert(1)>',
+    );
+  });
+
+  it('calls onCancel without calling onSave when Cancel button is clicked', () => {
+    const container = document.createElement('div');
+    const onSave = vi.fn<(name: string, ingredientsText: string) => string | null>(() => null);
+    const onCancel = vi.fn();
+
+    renderEditDishForm(container, sampleDish, onSave, onCancel);
+
+    const cancelButton = container.querySelector<HTMLButtonElement>('button[type="button"]');
+    cancelButton!.click();
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});

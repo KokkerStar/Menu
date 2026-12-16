@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createDish, formatIngredients, parseIngredients, sampleDishes } from './dish';
+import {
+  createDish,
+  formatIngredients,
+  ingredientsToText,
+  parseIngredients,
+  removeDish,
+  sampleDishes,
+  updateDish,
+  type Dish,
+} from './dish';
 
 describe('formatIngredients', () => {
   it('joins ingredients with a comma and a space', () => {
@@ -100,5 +109,95 @@ describe('createDish', () => {
     expect(createDish('   \t\n ', 'jajka', 'dish-4')).toEqual({
       error: 'Podaj nazwę dania.',
     });
+  });
+});
+
+describe('ingredientsToText', () => {
+  it('joins ingredients with a comma and a space', () => {
+    expect(ingredientsToText(['jajka', 'masło', 'szczypiorek'])).toBe(
+      'jajka, masło, szczypiorek',
+    );
+  });
+
+  it('returns single ingredient without a comma', () => {
+    expect(ingredientsToText(['makaron'])).toBe('makaron');
+  });
+
+  it('returns empty string for an empty list', () => {
+    expect(ingredientsToText([])).toBe('');
+  });
+});
+
+describe('updateDish', () => {
+  it('updates the matching dish, preserving id and order without mutating input', () => {
+    const original: Dish[] = [
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: '2', name: 'Zupa', ingredients: ['bulion'] },
+      { id: '3', name: 'Tosty', ingredients: ['chleb', 'ser'] },
+    ];
+    const snapshot = structuredClone(original);
+
+    const result = updateDish(original, '2', '  Zupa pomidorowa  ', ' bulion, pomidory , ryż ');
+
+    expect(result).toEqual([
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: '2', name: 'Zupa pomidorowa', ingredients: ['bulion', 'pomidory', 'ryż'] },
+      { id: '3', name: 'Tosty', ingredients: ['chleb', 'ser'] },
+    ]);
+    expect(result).not.toBe(original);
+    expect(original).toEqual(snapshot);
+  });
+
+  it('returns an error when the updated name is empty or whitespace-only', () => {
+    const original: Dish[] = [{ id: '1', name: 'Jajecznica', ingredients: ['jajka'] }];
+
+    expect(updateDish(original, '1', '', 'jajka, masło')).toEqual({
+      error: 'Podaj nazwę dania.',
+    });
+    expect(updateDish(original, '1', '   \n\t ', 'jajka')).toEqual({
+      error: 'Podaj nazwę dania.',
+    });
+    expect(original).toEqual([{ id: '1', name: 'Jajecznica', ingredients: ['jajka'] }]);
+  });
+
+  it('returns an unchanged new list when id is unknown', () => {
+    const original: Dish[] = [
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka'] },
+      { id: '2', name: 'Tosty', ingredients: ['chleb'] },
+    ];
+
+    const result = updateDish(original, 'unknown', 'Omlet', 'jajka, mleko');
+
+    expect(result).toEqual(original);
+    expect(result).not.toBe(original);
+  });
+});
+
+describe('removeDish', () => {
+  it('removes the matching dish and preserves order without mutating input', () => {
+    const original: Dish[] = [
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka'] },
+      { id: '2', name: 'Zupa', ingredients: ['bulion'] },
+      { id: '3', name: 'Tosty', ingredients: ['chleb'] },
+    ];
+    const snapshot = structuredClone(original);
+
+    const result = removeDish(original, '2');
+
+    expect(result).toEqual([
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka'] },
+      { id: '3', name: 'Tosty', ingredients: ['chleb'] },
+    ]);
+    expect(result).not.toBe(original);
+    expect(original).toEqual(snapshot);
+  });
+
+  it('returns an unchanged new list when id is unknown', () => {
+    const original: Dish[] = [{ id: '1', name: 'Jajecznica', ingredients: ['jajka'] }];
+
+    const result = removeDish(original, 'unknown');
+
+    expect(result).toEqual(original);
+    expect(result).not.toBe(original);
   });
 });

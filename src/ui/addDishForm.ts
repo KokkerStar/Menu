@@ -1,4 +1,5 @@
 import { createDish, type Dish } from '../domain/dish';
+import { newId } from '../domain/newId';
 
 export function renderAddDishForm(
   container: HTMLElement,
@@ -60,7 +61,7 @@ export function renderAddDishForm(
   form.addEventListener('submit', (event) => {
     event.preventDefault();
 
-    const result = createDish(nameInput.value, ingredientsInput.value, crypto.randomUUID());
+    const result = createDish(nameInput.value, ingredientsInput.value, newId());
     if ('error' in result) {
       errorMessage.textContent = result.error;
       errorMessage.hidden = false;
