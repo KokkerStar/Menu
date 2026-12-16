@@ -4,7 +4,7 @@ import { removeDish, updateDish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import { loadDishes, saveDishes } from './storage/dishStorage';
 import { renderAddDishForm } from './ui/addDishForm';
-import { renderEditDishForm } from './ui/editDishForm';
+import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
 import { renderMenu } from './ui/menuView';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
@@ -42,6 +42,7 @@ if (app) {
   let dishes = loadDishes(window.localStorage);
   let query = '';
   let editingId: string | null = null;
+  let editDraft: EditDishDraft | null = null;
 
   const getVisibleDishes = () => filterDishes(dishes, query);
 
@@ -51,6 +52,7 @@ if (app) {
     renderMenu(menuList, visibleDishes, emptyMessage, {
       onEdit: (id) => {
         editingId = id;
+        editDraft = null;
         updateMenu();
         menuList.querySelector<HTMLInputElement>('#edit-dish-name-input')?.focus();
       },
@@ -65,6 +67,7 @@ if (app) {
         dishes = removeDish(dishes, id);
         if (editingId === id) {
           editingId = null;
+          editDraft = null;
         }
         saveDishes(window.localStorage, dishes);
         updateMenu();
@@ -89,13 +92,21 @@ if (app) {
             }
             dishes = result;
             editingId = null;
+            editDraft = null;
             saveDishes(window.localStorage, dishes);
             updateMenu();
             return null;
           },
           () => {
             editingId = null;
+            editDraft = null;
             updateMenu();
+          },
+          {
+            draft: editDraft ?? undefined,
+            onDraftChange: (name, ingredientsText) => {
+              editDraft = { name, ingredientsText };
+            },
           },
         );
       }

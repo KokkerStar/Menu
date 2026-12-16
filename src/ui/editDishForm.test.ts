@@ -128,4 +128,54 @@ describe('renderEditDishForm', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it('fills inputs with draft values instead of dish data when draft option is provided', () => {
+    const container = document.createElement('div');
+    renderEditDishForm(container, sampleDish, () => null, vi.fn(), {
+      draft: { name: 'Szakszuka', ingredientsText: 'jajka, pomidory' },
+    });
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+
+    expect(nameInput?.value).toBe('Szakszuka');
+    expect(ingredientsInput?.value).toBe('jajka, pomidory');
+  });
+
+  it('respects empty strings in draft instead of falling back to dish data', () => {
+    const container = document.createElement('div');
+    renderEditDishForm(container, sampleDish, () => null, vi.fn(), {
+      draft: { name: '', ingredientsText: '' },
+    });
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+
+    expect(nameInput?.value).toBe('');
+    expect(ingredientsInput?.value).toBe('');
+  });
+
+  it('calls onDraftChange with current values of both fields on input in either field', () => {
+    const container = document.createElement('div');
+    const onDraftChange = vi.fn();
+
+    renderEditDishForm(container, sampleDish, () => null, vi.fn(), {
+      onDraftChange,
+    });
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+
+    nameInput!.value = 'Omlet';
+    nameInput!.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(onDraftChange).toHaveBeenCalledTimes(1);
+    expect(onDraftChange).toHaveBeenLastCalledWith('Omlet', 'jajka, masło, szczypiorek');
+
+    ingredientsInput!.value = 'jajka, ser';
+    ingredientsInput!.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(onDraftChange).toHaveBeenCalledTimes(2);
+    expect(onDraftChange).toHaveBeenLastCalledWith('Omlet', 'jajka, ser');
+  });
 });
