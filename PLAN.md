@@ -12,7 +12,7 @@ Osobista karta menu w przeglądarce, na komputerze i telefonie. Dodaję do niej 
 ## MVP (pierwsza wersja)
 
 1. **Karta menu.** Lista dań w stylu karty z restauracji: wyraźna nazwa, a pod nią mniejszym drukiem składniki.
-2. **Dodawanie dania.** Prosty formularz z nazwą i składnikami. Dane zapisują się lokalnie (`localStorage`) i zostają po odświeżeniu strony.
+2. **Dodawanie, edycja i usuwanie dania.** Prosty formularz z nazwą i składnikami. Dane zapisują się lokalnie (`localStorage`) i zostają po odświeżeniu strony.
 3. **Pomoc w wyborze.** Wyszukiwanie lub filtrowanie po nazwie i składniku oraz przycisk „Wylosuj danie”.
 4. **Wygląd.** Estetyczny, czytelny i responsywny, także na telefonie.
 5. **Hosting.** GitHub Pages, wdrażany automatycznie z `main`.
@@ -33,14 +33,14 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 
 | # | Zadanie | Opis |
 |---|---------|------|
-| T01 | Szkielet aplikacji | Vite + TS, Vitest, ESLint, CI w GitHub Actions, jeden przykładowy test. → `docs/tasks/T01-szkielet.md` |
-| T02 | Karta menu | Model `Dish`, zapis i odczyt z `localStorage`, przykładowe dania, wyświetlanie karty. → `docs/tasks/T02-karta-menu.md` |
-| T03 | Dodawanie dania | Formularz dodawania z walidacją, zapis i odświeżenie karty. → `docs/tasks/T03-dodawanie-dania.md` |
-| T04 | Wybór posiłku | Wyszukiwarka lub filtr po nazwie i składniku, przycisk „Wylosuj danie”. *(specyfikacja później)* |
-| T05 | Edycja i usuwanie | Edycja i usuwanie dania. *(specyfikacja później)* |
-| T06 | GitHub Pages | Workflow wdrożenia na GitHub Pages. *(specyfikacja później)* |
+| T01 ✅ | Szkielet aplikacji | Vite + TS, Vitest, ESLint, CI w GitHub Actions, jeden przykładowy test. → `docs/tasks/T01-szkielet.md` |
+| T02 ✅ | Karta menu | Model `Dish`, zapis i odczyt z `localStorage`, przykładowe dania, wyświetlanie karty. → `docs/tasks/T02-karta-menu.md` |
+| T03 ✅ | Dodawanie dania | Formularz dodawania z walidacją, zapis i odświeżenie karty. → `docs/tasks/T03-dodawanie-dania.md` |
+| T04 | Wybór posiłku | Wyszukiwarka po nazwie i składniku, przycisk „Wylosuj danie” (z widocznych dań). → `docs/tasks/T04-wybor-posilku.md` |
+| T05 | Edycja i usuwanie | Edycja w miejscu pozycji, usuwanie z potwierdzeniem, zapasowe generowanie id bez HTTPS. → `docs/tasks/T05-edycja-usuwanie.md` |
+| T06 | GitHub Pages | Automatyczna publikacja po merge do `main`, `README.md`. → `docs/tasks/T06-github-pages.md` |
 
-Specyfikacje T04–T06 powstaną po zakończeniu T01–T03, żeby uwzględnić to, czego się nauczymy.
+Po T06 MVP jest gotowe. Kolejne kroki (np. lista zakupów) zaplanujemy osobno.
 
 ## Przyszły kierunek (NIE w MVP)
 
