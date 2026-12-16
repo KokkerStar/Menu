@@ -1,10 +1,21 @@
 import { ingredientsToText, type Dish } from '../domain/dish';
 
+export type EditDishDraft = {
+  name: string;
+  ingredientsText: string;
+};
+
+export type EditDishFormOptions = {
+  draft?: EditDishDraft;
+  onDraftChange?: (name: string, ingredientsText: string) => void;
+};
+
 export function renderEditDishForm(
   container: HTMLElement,
   dish: Dish,
   onSave: (name: string, ingredientsText: string) => string | null,
   onCancel: () => void,
+  options?: EditDishFormOptions,
 ): void {
   const form = document.createElement('form');
   form.className = 'edit-dish-form';
@@ -24,7 +35,7 @@ export function renderEditDishForm(
   nameInput.name = 'name';
   nameInput.type = 'text';
   nameInput.autocomplete = 'off';
-  nameInput.value = dish.name;
+  nameInput.value = options?.draft ? options.draft.name : dish.name;
 
   nameField.append(nameLabel, nameInput);
 
@@ -41,7 +52,18 @@ export function renderEditDishForm(
   ingredientsInput.id = 'edit-dish-ingredients-input';
   ingredientsInput.name = 'ingredients';
   ingredientsInput.rows = 3;
-  ingredientsInput.value = ingredientsToText(dish.ingredients);
+  ingredientsInput.value = options?.draft
+    ? options.draft.ingredientsText
+    : ingredientsToText(dish.ingredients);
+
+  if (options?.onDraftChange) {
+    const onDraftChange = options.onDraftChange;
+    const handleDraftChange = () => {
+      onDraftChange(nameInput.value, ingredientsInput.value);
+    };
+    nameInput.addEventListener('input', handleDraftChange);
+    ingredientsInput.addEventListener('input', handleDraftChange);
+  }
 
   ingredientsField.append(ingredientsLabel, ingredientsInput);
 
