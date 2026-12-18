@@ -40,15 +40,16 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T05 ✅ | Edycja i usuwanie | Edycja w miejscu pozycji, usuwanie z potwierdzeniem, zapasowe generowanie id bez HTTPS. → `docs/tasks/T05-edycja-usuwanie.md` |
 | T06 ✅ | GitHub Pages | Automatyczna publikacja po merge do `main`, `README.md`. → `docs/tasks/T06-github-pages.md` |
 | T07 ✅ | Porządki | Szkic edycji nie znika przy odświeżeniu karty, aktualne akcje w `ci.yml`. → `docs/tasks/T07-porzadki.md` |
-| T08 | Kopia zapasowa | Pobranie wszystkich dań do pliku JSON i wczytanie ich z pliku (zastępuje obecne, po potwierdzeniu). → `docs/tasks/T08-kopia-zapasowa.md` |
+| T08 ✅ | Kopia zapasowa | Pobranie wszystkich dań do pliku JSON i wczytanie ich z pliku (zastępuje obecne, po potwierdzeniu). → `docs/tasks/T08-kopia-zapasowa.md` |
+| T09 | Lista zakupów | Wybór dań na karcie, składniki zebrane w jedną listę bez powtórzeń. → `docs/tasks/T09-lista-zakupow.md` |
+| T10 | Odhaczanie zakupów | Odhaczanie kupionych rzeczy i czyszczenie listy. → `docs/tasks/T10-odhaczanie-zakupow.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Kolejne kroki (np. lista zakupów) zaplanujemy osobno.
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Teraz budujemy listę zakupów (T09–T10).
 
 ## Przyszły kierunek (NIE w MVP)
 
 Zapisuję te pomysły tylko po to, żeby nie zamknąć sobie drogi. **Nie budujemy ich teraz** i nie dodajemy do nich kodu „na zapas”.
 
-- **Lista zakupów.** Zaznaczam dania na tydzień, a aplikacja zbiera ich składniki w jedną listę.
 - **Lodówka.** Wpisuję, co mam po zakupach, a karta podpowiada, co mogę ugotować z tego, co już jest w domu.
 - Później ewentualnie: ilości składników, kategorie dań.
 
