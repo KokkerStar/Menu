@@ -39,9 +39,10 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T04 ✅ | Wybór posiłku | Wyszukiwarka po nazwie i składniku, przycisk „Wylosuj danie” (z widocznych dań). → `docs/tasks/T04-wybor-posilku.md` |
 | T05 ✅ | Edycja i usuwanie | Edycja w miejscu pozycji, usuwanie z potwierdzeniem, zapasowe generowanie id bez HTTPS. → `docs/tasks/T05-edycja-usuwanie.md` |
 | T06 ✅ | GitHub Pages | Automatyczna publikacja po merge do `main`, `README.md`. → `docs/tasks/T06-github-pages.md` |
-| T07 | Porządki | Szkic edycji nie znika przy odświeżeniu karty, aktualne akcje w `ci.yml`. → `docs/tasks/T07-porzadki.md` |
+| T07 ✅ | Porządki | Szkic edycji nie znika przy odświeżeniu karty, aktualne akcje w `ci.yml`. → `docs/tasks/T07-porzadki.md` |
+| T08 | Kopia zapasowa | Pobranie wszystkich dań do pliku JSON i wczytanie ich z pliku (zastępuje obecne, po potwierdzeniu). → `docs/tasks/T08-kopia-zapasowa.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Kolejne kroki (np. kopia zapasowa, lista zakupów) zaplanujemy osobno.
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Kolejne kroki (np. lista zakupów) zaplanujemy osobno.
 
 ## Przyszły kierunek (NIE w MVP)
 
@@ -49,7 +50,7 @@ Zapisuję te pomysły tylko po to, żeby nie zamknąć sobie drogi. **Nie buduje
 
 - **Lista zakupów.** Zaznaczam dania na tydzień, a aplikacja zbiera ich składniki w jedną listę.
 - **Lodówka.** Wpisuję, co mam po zakupach, a karta podpowiada, co mogę ugotować z tego, co już jest w domu.
-- Później ewentualnie: ilości składników, kategorie dań, eksport i import JSON (kopia zapasowa, przenoszenie między urządzeniami).
+- Później ewentualnie: ilości składników, kategorie dań.
 
 Do tych funkcji wystarczy, że składniki są listą napisów i że dane mają wersję.
 
