@@ -3,6 +3,7 @@ import {
   createDish,
   formatIngredients,
   ingredientsToText,
+  isDish,
   parseIngredients,
   removeDish,
   sampleDishes,
@@ -199,5 +200,30 @@ describe('removeDish', () => {
 
     expect(result).toEqual(original);
     expect(result).not.toBe(original);
+  });
+});
+
+describe('isDish', () => {
+  it('returns true for a valid dish object', () => {
+    expect(isDish({ id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] })).toBe(true);
+    expect(isDish({ id: '2', name: 'Herbata', ingredients: [] })).toBe(true);
+  });
+
+  it('returns false for non-objects, null, and arrays', () => {
+    expect(isDish(null)).toBe(false);
+    expect(isDish(undefined)).toBe(false);
+    expect(isDish('dish')).toBe(false);
+    expect(isDish(42)).toBe(false);
+    expect(isDish([])).toBe(false);
+  });
+
+  it('returns false when required fields are missing or have wrong types', () => {
+    expect(isDish({ name: 'Bez id', ingredients: [] })).toBe(false);
+    expect(isDish({ id: 123, name: 'Złe id', ingredients: ['sól'] })).toBe(false);
+    expect(isDish({ id: '1', ingredients: ['sól'] })).toBe(false);
+    expect(isDish({ id: '1', name: 123, ingredients: ['sól'] })).toBe(false);
+    expect(isDish({ id: '1', name: 'Bez składników' })).toBe(false);
+    expect(isDish({ id: '1', name: 'Złe składniki', ingredients: 'sól' })).toBe(false);
+    expect(isDish({ id: '1', name: 'Zły składnik', ingredients: ['sól', 42] })).toBe(false);
   });
 });

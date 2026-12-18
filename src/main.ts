@@ -1,15 +1,19 @@
 import './style.css';
 import { appTitle } from './domain/appTitle';
+import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import { loadDishes, saveDishes } from './storage/dishStorage';
 import { renderAddDishForm } from './ui/addDishForm';
+import { renderBackupPanel } from './ui/backupPanel';
+import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
 import { renderMenu } from './ui/menuView';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
 
 const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
+const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać dań w przeglądarce.';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 
@@ -133,6 +137,41 @@ if (app) {
     updateMenu();
   });
 
-  page.append(card, addDishSection);
+  const backupSection = document.createElement('section');
+  backupSection.className = 'backup-section';
+  backupSection.setAttribute('aria-label', 'Kopia zapasowa');
+
+  renderBackupPanel(backupSection, {
+    onExport: () => {
+      downloadTextFile(backupFileName(new Date()), createBackup(dishes));
+    },
+    onImport: (text) => {
+      const parsed = parseBackup(text);
+      if ('error' in parsed) {
+        return parsed.error;
+      }
+
+      const confirmed = window.confirm(
+        `Wczytać kopię? Obecne dania (${dishes.length}) zostaną zastąpione daniami z pliku (${parsed.length}).`,
+      );
+      if (!confirmed) {
+        return null;
+      }
+
+      try {
+        saveDishes(window.localStorage, parsed);
+      } catch {
+        return SAVE_BACKUP_ERROR_MESSAGE;
+      }
+
+      dishes = parsed;
+      editingId = null;
+      editDraft = null;
+      updateMenu();
+      return `Wczytano dania: ${parsed.length}.`;
+    },
+  });
+
+  page.append(card, addDishSection, backupSection);
   app.replaceChildren(page);
 }

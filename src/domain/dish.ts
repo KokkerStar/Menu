@@ -4,6 +4,20 @@ export type Dish = {
   ingredients: string[];
 };
 
+export function isDish(value: unknown): value is Dish {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.name === 'string' &&
+    Array.isArray(candidate.ingredients) &&
+    candidate.ingredients.every((item) => typeof item === 'string')
+  );
+}
+
 export function formatIngredients(ingredients: string[]): string {
   return ingredients.join(', ');
 }
