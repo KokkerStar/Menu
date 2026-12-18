@@ -7,11 +7,17 @@ export type MenuActions = {
   onDelete: (id: string) => void;
 };
 
+export type MenuSelection = {
+  selectedIds: string[];
+  onToggle: (id: string, selected: boolean) => void;
+};
+
 export function renderMenu(
   container: HTMLElement,
   dishes: Dish[],
   emptyMessage: string = EMPTY_MENU_MESSAGE,
   actions?: MenuActions,
+  selection?: MenuSelection,
 ): void {
   if (dishes.length === 0) {
     const empty = document.createElement('p');
@@ -20,6 +26,8 @@ export function renderMenu(
     container.replaceChildren(empty);
     return;
   }
+
+  const selectedSet = selection ? new Set(selection.selectedIds) : null;
 
   const items = dishes.map((dish) => {
     const article = document.createElement('article');
@@ -64,6 +72,27 @@ export function renderMenu(
       article.append(header, ingredients);
     } else {
       article.append(name, ingredients);
+    }
+
+    if (selection && selectedSet) {
+      const selectLabel = document.createElement('label');
+      selectLabel.className = 'dish-select';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'dish-select-checkbox';
+      checkbox.checked = selectedSet.has(dish.id);
+      checkbox.setAttribute('aria-label', `Na listę zakupów: ${dish.name}`);
+      checkbox.addEventListener('change', () => {
+        selection.onToggle(dish.id, checkbox.checked);
+      });
+
+      const selectText = document.createElement('span');
+      selectText.className = 'dish-select-label';
+      selectText.textContent = 'Na listę zakupów';
+
+      selectLabel.append(checkbox, selectText);
+      article.append(selectLabel);
     }
 
     return article;
