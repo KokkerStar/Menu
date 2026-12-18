@@ -3,7 +3,13 @@ import { appTitle } from './domain/appTitle';
 import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
+import {
+  buildShoppingList,
+  keepExisting,
+  toggleSelected,
+} from './domain/shoppingList';
 import { loadDishes, saveDishes } from './storage/dishStorage';
+import { loadSelectedIds, saveSelectedIds } from './storage/shoppingStorage';
 import { renderAddDishForm } from './ui/addDishForm';
 import { renderBackupPanel } from './ui/backupPanel';
 import { downloadTextFile } from './ui/downloadTextFile';
@@ -11,6 +17,7 @@ import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
 import { renderMenu } from './ui/menuView';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
+import { renderShoppingList } from './ui/shoppingListView';
 
 const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
 const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać dań w przeglądarce.';
@@ -44,39 +51,68 @@ if (app) {
   menuList.setAttribute('aria-label', 'Lista dań');
 
   let dishes = loadDishes(window.localStorage);
+  let selectedIds = keepExisting(loadSelectedIds(window.localStorage), dishes);
   let query = '';
   let editingId: string | null = null;
   let editDraft: EditDishDraft | null = null;
 
+  const shoppingSection = document.createElement('section');
+  shoppingSection.className = 'shopping-section';
+  shoppingSection.setAttribute('aria-label', 'Lista zakupów');
+
   const getVisibleDishes = () => filterDishes(dishes, query);
+
+  const updateShoppingList = () => {
+    renderShoppingList(
+      shoppingSection,
+      buildShoppingList(dishes, selectedIds),
+      selectedIds.length,
+    );
+  };
 
   const updateMenu = () => {
     const visibleDishes = getVisibleDishes();
     const emptyMessage = dishes.length > 0 ? EMPTY_SEARCH_MESSAGE : undefined;
-    renderMenu(menuList, visibleDishes, emptyMessage, {
-      onEdit: (id) => {
-        editingId = id;
-        editDraft = null;
-        updateMenu();
-        menuList.querySelector<HTMLInputElement>('#edit-dish-name-input')?.focus();
-      },
-      onDelete: (id) => {
-        const dish = dishes.find((item) => item.id === id);
-        if (!dish) {
-          return;
-        }
-        if (!window.confirm(`Usunąć „${dish.name}”?`)) {
-          return;
-        }
-        dishes = removeDish(dishes, id);
-        if (editingId === id) {
-          editingId = null;
+    renderMenu(
+      menuList,
+      visibleDishes,
+      emptyMessage,
+      {
+        onEdit: (id) => {
+          editingId = id;
           editDraft = null;
-        }
-        saveDishes(window.localStorage, dishes);
-        updateMenu();
+          updateMenu();
+          menuList.querySelector<HTMLInputElement>('#edit-dish-name-input')?.focus();
+        },
+        onDelete: (id) => {
+          const dish = dishes.find((item) => item.id === id);
+          if (!dish) {
+            return;
+          }
+          if (!window.confirm(`Usunąć „${dish.name}”?`)) {
+            return;
+          }
+          dishes = removeDish(dishes, id);
+          selectedIds = keepExisting(selectedIds, dishes);
+          if (editingId === id) {
+            editingId = null;
+            editDraft = null;
+          }
+          saveDishes(window.localStorage, dishes);
+          saveSelectedIds(window.localStorage, selectedIds);
+          updateMenu();
+          updateShoppingList();
+        },
       },
-    });
+      {
+        selectedIds,
+        onToggle: (id, selected) => {
+          selectedIds = toggleSelected(selectedIds, id, selected);
+          saveSelectedIds(window.localStorage, selectedIds);
+          updateShoppingList();
+        },
+      },
+    );
 
     if (editingId !== null) {
       const editingDish = visibleDishes.find((dish) => dish.id === editingId);
@@ -99,6 +135,7 @@ if (app) {
             editDraft = null;
             saveDishes(window.localStorage, dishes);
             updateMenu();
+            updateShoppingList();
             return null;
           },
           () => {
@@ -124,6 +161,7 @@ if (app) {
 
   renderRandomPick(randomPickContainer, getVisibleDishes);
   updateMenu();
+  updateShoppingList();
 
   card.append(header, controls, menuList);
 
@@ -165,13 +203,16 @@ if (app) {
       }
 
       dishes = parsed;
+      selectedIds = keepExisting(selectedIds, dishes);
+      saveSelectedIds(window.localStorage, selectedIds);
       editingId = null;
       editDraft = null;
       updateMenu();
+      updateShoppingList();
       return `Wczytano dania: ${parsed.length}.`;
     },
   });
 
-  page.append(card, addDishSection, backupSection);
+  page.append(card, shoppingSection, addDishSection, backupSection);
   app.replaceChildren(page);
 }
