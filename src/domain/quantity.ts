@@ -276,8 +276,28 @@ export function parseIngredient(text: string): ParsedIngredient {
   return { name: trimmed, quantity: null };
 }
 
+function isPositiveFinite(value: number): boolean {
+  return Number.isFinite(value) && value > 0;
+}
+
+function cleanNumber(value: number): number {
+  if (value === 0) {
+    return 0;
+  }
+  return Number(value.toPrecision(12));
+}
+
 function roundTo3(value: number): number {
-  return Math.round(value * 1000) / 1000;
+  const rounded = Math.round(cleanNumber(value) * 1000) / 1000;
+  return rounded === 0 ? 0 : rounded;
+}
+
+function comparableValue(quantity: Quantity): number {
+  const rounded = roundTo3(quantity.value);
+  if ((quantity.unit === 'g' || quantity.unit === 'ml') && rounded >= 1000) {
+    return Math.round(roundTo3(quantity.value / 1000) * 1000);
+  }
+  return rounded;
 }
 
 function formatNumber(value: number): string {
@@ -334,20 +354,89 @@ function formatSingleQuantity(unit: Unit, total: number): string {
   return `${formatNumber(rounded)} ${inflectUnit(unit, rounded)}`;
 }
 
-export function formatQuantities(quantities: Quantity[]): string {
+export function sumQuantities(quantities: Quantity[]): Quantity[] {
   const totals = new Map<Unit, number>();
 
   for (const { value, unit } of quantities) {
-    if (!Number.isFinite(value) || value <= 0) {
+    if (!isPositiveFinite(value)) {
       continue;
     }
-    totals.set(unit, (totals.get(unit) ?? 0) + value);
+    const existing = totals.get(unit);
+    totals.set(
+      unit,
+      existing === undefined ? value : cleanNumber(existing + value),
+    );
   }
 
-  const parts: string[] = [];
-  for (const [unit, total] of totals) {
-    parts.push(formatSingleQuantity(unit, total));
+  const result: Quantity[] = [];
+  for (const [unit, value] of totals) {
+    result.push({ value, unit });
   }
 
-  return parts.join(' + ');
+  return result;
+}
+
+export function compareQuantities(
+  a: Quantity,
+  b: Quantity,
+): -1 | 0 | 1 | null {
+  if (
+    a.unit !== b.unit ||
+    !isPositiveFinite(a.value) ||
+    !isPositiveFinite(b.value)
+  ) {
+    return null;
+  }
+
+  if (roundTo3(a.value - b.value) === 0) {
+    return 0;
+  }
+
+  const left = comparableValue(a);
+  const right = comparableValue(b);
+  if (left < right) {
+    return -1;
+  }
+  if (left > right) {
+    return 1;
+  }
+  return 0;
+}
+
+export function subtractQuantity(
+  needed: Quantity,
+  available: Quantity,
+): Quantity | null {
+  if (compareQuantities(needed, available) !== 1) {
+    return null;
+  }
+
+  return {
+    value: cleanNumber(needed.value - available.value),
+    unit: needed.unit,
+  };
+}
+
+export function addQuantity(
+  base: Quantity,
+  added: Quantity,
+): Quantity | null {
+  if (
+    base.unit !== added.unit ||
+    !isPositiveFinite(base.value) ||
+    !isPositiveFinite(added.value)
+  ) {
+    return null;
+  }
+
+  return {
+    value: cleanNumber(base.value + added.value),
+    unit: base.unit,
+  };
+}
+
+export function formatQuantities(quantities: Quantity[]): string {
+  return sumQuantities(quantities)
+    .map(({ unit, value }) => formatSingleQuantity(unit, value))
+    .join(' + ');
 }

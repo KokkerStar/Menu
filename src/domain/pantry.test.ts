@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Dish } from './dish';
 import {
-  addNamesToPantry,
   addToPantry,
   canCook,
   knownIngredientNames,
   missingIngredients,
+  moveBoughtToPantry,
   pantryItemsForDish,
   pantryKeys,
   removeFromPantry,
 } from './pantry';
+import type { Quantity } from './quantity';
+import type { ShoppingItem } from './shoppingList';
 
 describe('addToPantry', () => {
   it('adds comma- and newline-separated items preserving quantities and decimal commas', () => {
@@ -63,45 +65,197 @@ describe('addToPantry', () => {
   });
 });
 
-describe('addNamesToPantry', () => {
-  it('appends new names as bare names without quantities and leaves existing entries unchanged', () => {
-    const initial = ['jajka 6 szt.', 'mąka 500 g'];
-    const names = ['Jajka', 'masło 200 g', 'MĄKA', 'mleko'];
+function makeShoppingItem(
+  overrides: Partial<ShoppingItem> & { key: string; label: string },
+): ShoppingItem {
+  return {
+    amountText: '',
+    quantities: [],
+    hasUnspecifiedAmount: false,
+    dishNames: [],
+    isCustom: false,
+    ...overrides,
+  };
+}
 
-    const result = addNamesToPantry(initial, names);
+describe('moveBoughtToPantry', () => {
+  it('adds bought quantity in the same unit to existing pantry entry keeping existing name', () => {
+    const initial = ['Makaron 250g', 'mąka 750 g'];
+    const items: ShoppingItem[] = [
+      makeShoppingItem({
+        key: 'makaron',
+        label: 'makaron',
+        amountText: '250 g',
+        quantities: [{ value: 250, unit: 'g' }],
+        dishNames: ['Spaghetti'],
+      }),
+      makeShoppingItem({
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '500 g',
+        quantities: [{ value: 500, unit: 'g' }],
+        dishNames: ['Ciasto'],
+      }),
+    ];
+    const itemsSnapshot = structuredClone(items);
 
-    expect(result).toEqual(['jajka 6 szt.', 'mąka 500 g', 'masło', 'mleko']);
-    expect(initial).toEqual(['jajka 6 szt.', 'mąka 500 g']);
-    expect(names).toEqual(['Jajka', 'masło 200 g', 'MĄKA', 'mleko']);
+    const result = moveBoughtToPantry(initial, items);
+
+    expect(result).toEqual(['Makaron 500 g', 'mąka 1,25 kg']);
+    expect(initial).toEqual(['Makaron 250g', 'mąka 750 g']);
+    expect(items).toEqual(itemsSnapshot);
   });
 
-  it('does not split names containing commas or newlines', () => {
-    const result = addNamesToPantry([], [
+  it('skips quantities in other units and leaves entry unchanged when no unit matches', () => {
+    const initial = ['makaron 250 g', 'mleko 250 ml'];
+    const items: ShoppingItem[] = [
+      makeShoppingItem({
+        key: 'makaron',
+        label: 'makaron',
+        amountText: '1 opak.',
+        quantities: [{ value: 1, unit: 'opak' }],
+      }),
+      makeShoppingItem({
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '500 ml + 1 szklanka',
+        quantities: [
+          { value: 500, unit: 'ml' },
+          { value: 1, unit: 'szklanka' },
+        ],
+      }),
+    ];
+
+    expect(moveBoughtToPantry(initial, items)).toEqual([
+      'makaron 250 g',
+      'mleko 750 ml',
+    ]);
+  });
+
+  it('leaves existing entries without quantity unchanged and appends new items as bare names', () => {
+    const initial = ['jajka 6 szt.', 'sól'];
+    const items: ShoppingItem[] = [
+      makeShoppingItem({
+        key: 'jajka',
+        label: 'Jajka',
+        amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
+      }),
+      makeShoppingItem({
+        key: 'sól',
+        label: 'sól',
+        amountText: '1 łyżeczka',
+        quantities: [{ value: 1, unit: 'lyzeczka' }],
+      }),
+      makeShoppingItem({
+        key: 'masło',
+        label: 'masło',
+        amountText: '200 g',
+        quantities: [{ value: 200, unit: 'g' }],
+      }),
+      makeShoppingItem({
+        key: 'mleko',
+        label: 'mleko',
+      }),
+    ];
+
+    const result = moveBoughtToPantry(initial, items);
+
+    expect(result).toEqual(['jajka 6 szt.', 'sól', 'masło', 'mleko']);
+    expect(initial).toEqual(['jajka 6 szt.', 'sól']);
+  });
+
+  it('updates only the first matching entry when pantry contains duplicates', () => {
+    const initial = ['makaron 250 g', 'sól', 'makaron 100 g'];
+    const bought = [
+      makeShoppingItem({
+        key: 'makaron',
+        label: 'makaron',
+        amountText: '250 g',
+        quantities: [{ value: 250, unit: 'g' }],
+      }),
+    ];
+
+    expect(moveBoughtToPantry(initial, bought)).toEqual([
+      'makaron 500 g',
+      'sól',
+      'makaron 100 g',
+    ]);
+
+    expect(
+      moveBoughtToPantry(['makaron', 'makaron 250 g'], bought),
+    ).toEqual(['makaron', 'makaron 250 g']);
+  });
+
+  it('does not split labels containing commas or newlines and does not re-parse trailing numbers', () => {
+    const items: ShoppingItem[] = [
+      makeShoppingItem({ key: 'mleko 3,2%', label: 'mleko 3,2%' }),
+      makeShoppingItem({ key: 'sól, pieprz', label: 'sól, pieprz' }),
+      makeShoppingItem({
+        key: 'sos słodko, kwaśny',
+        label: 'sos słodko, kwaśny',
+      }),
+      makeShoppingItem({
+        key: 'ser 2',
+        label: 'ser 2',
+        amountText: '3 szt.',
+        quantities: [{ value: 3, unit: 'szt' }],
+      }),
+    ];
+
+    expect(moveBoughtToPantry([], items)).toEqual([
       'mleko 3,2%',
       'sól, pieprz',
       'sos słodko, kwaśny',
-    ]);
-
-    expect(result).toEqual([
-      'mleko 3,2%',
-      'sól, pieprz',
-      'sos słodko, kwaśny',
+      'ser 2',
     ]);
   });
 
-  it('deduplicates repeated names in Polish locale, normalizes whitespace, and skips blanks', () => {
-    const result = addNamesToPantry(
-      ['Śmietana 18%'],
-      ['  śmietana   18% ', '  Masło  ', 'masło', '', '   ', 'Żurek  łagodny'],
-    );
+  it('deduplicates repeated items in Polish locale, normalizes whitespace, and skips blanks', () => {
+    const items: ShoppingItem[] = [
+      makeShoppingItem({ key: 'śmietana 18%', label: '  śmietana   18% ' }),
+      makeShoppingItem({ key: 'masło', label: '  Masło  ' }),
+      makeShoppingItem({ key: 'masło', label: 'masło' }),
+      makeShoppingItem({ key: '', label: '' }),
+      makeShoppingItem({ key: '   ', label: '   ' }),
+      makeShoppingItem({ key: 'żurek łagodny', label: 'Żurek  łagodny' }),
+    ];
 
-    expect(result).toEqual(['Śmietana 18%', 'Masło', 'Żurek łagodny']);
+    expect(moveBoughtToPantry(['Śmietana 18%'], items)).toEqual([
+      'Śmietana 18%',
+      'Masło',
+      'Żurek łagodny',
+    ]);
+  });
+
+  it('handles fractional sums and quantities parsed from leading position', () => {
+    const quantities: Quantity[] = [{ value: 1 / 3, unit: 'szklanka' }];
+    expect(
+      moveBoughtToPantry(
+        ['mleko 1/3 szklanki', '250 g makaron'],
+        [
+          makeShoppingItem({
+            key: 'mleko',
+            label: 'mleko',
+            amountText: '0,333 szklanki',
+            quantities,
+          }),
+          makeShoppingItem({
+            key: 'makaron',
+            label: 'makaron',
+            amountText: '250 g',
+            quantities: [{ value: 250, unit: 'g' }],
+          }),
+        ],
+      ),
+    ).toEqual(['mleko 0,667 szklanki', 'makaron 500 g']);
   });
 
   it('returns a new array without mutating input when nothing is added', () => {
     const initial = ['jajka'];
 
-    const result = addNamesToPantry(initial, []);
+    const result = moveBoughtToPantry(initial, []);
 
     expect(result).toEqual(['jajka']);
     expect(result).not.toBe(initial);
