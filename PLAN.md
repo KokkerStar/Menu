@@ -49,9 +49,10 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T14 ✅ | Mam w domu | Lista rzeczy, które mam w domu („lodówka”). → `docs/tasks/T14-mam-w-domu.md` |
 | T15 ✅ | Co ugotuję | Czego brakuje do dania, filtr dań, do których mam wszystko. → `docs/tasks/T15-co-ugotuje.md` |
 | T16 ✅ | Zakupy i dom | Rzeczy z domu schodzą z listy zakupów, kupione trafiają do domu. → `docs/tasks/T16-zakupy-i-dom.md` |
-| T17 | Pełna kopia zapasowa | Plik kopii obejmuje też „Mam w domu” i listę zakupów, stare pliki nadal działają. → `docs/tasks/T17-pelna-kopia.md` |
+| T17 ✅ | Pełna kopia zapasowa | Plik kopii obejmuje też „Mam w domu” i listę zakupów, stare pliki nadal działają. → `docs/tasks/T17-pelna-kopia.md` |
+| T18 | Ugotowane | Po ugotowaniu zaznaczam, co się skończyło, a strona usuwa to z „Mam w domu”. → `docs/tasks/T18-ugotowane.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13) i „lodówka” (T14–T16) działają, teraz rozszerzamy kopię zapasową (T17).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16) i pełna kopia zapasowa (T17) działają, teraz dodajemy „Ugotowane” (T18).
 
 ## Przyszły kierunek (NIE w MVP)
 
