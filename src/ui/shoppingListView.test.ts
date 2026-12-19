@@ -335,4 +335,290 @@ describe('renderShoppingList', () => {
         ?.getAttribute('aria-label'),
     ).toBe('Usuń z listy: <b>sól</b>');
   });
+
+  it('renders atHome section under the shopping list without checkboxes and excludes it from bought counter', () => {
+    const container = document.createElement('div');
+    const toBuy: ShoppingItem[] = [
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '20 g',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'szczypiorek',
+        label: 'szczypiorek',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+    const atHome: ShoppingItem[] = [
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '3 szt.',
+        dishNames: ['Jajecznica', 'Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'sól',
+        label: 'sól',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+
+    renderShoppingList(
+      container,
+      toBuy,
+      2,
+      ['masło', 'jajka'],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+        onMoveBoughtToPantry: vi.fn(),
+      },
+      { atHome },
+    );
+
+    expect(container.querySelector('.shopping-list-progress')?.textContent).toBe(
+      'Kupione: 1 z 2',
+    );
+    expect(container.querySelectorAll('.shopping-list-items > li')).toHaveLength(
+      2,
+    );
+
+    const atHomeSection = container.querySelector('.shopping-list-at-home');
+    expect(atHomeSection).not.toBeNull();
+    expect(
+      atHomeSection?.querySelector('.shopping-list-at-home-heading')
+        ?.textContent,
+    ).toBe('Masz w domu');
+    expect(atHomeSection?.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(atHomeSection?.querySelector('button')).toBeNull();
+
+    const atHomeItems = atHomeSection?.querySelectorAll(
+      '.shopping-list-at-home-item',
+    );
+    expect(atHomeItems).toHaveLength(2);
+    expect(
+      atHomeItems?.[0].querySelector('.shopping-list-ingredient')?.textContent,
+    ).toBe('jajka');
+    expect(
+      atHomeItems?.[0].querySelector('.shopping-list-amount')?.textContent,
+    ).toBe('3 szt.');
+    expect(
+      atHomeItems?.[0].querySelector('.shopping-list-dishes')?.textContent,
+    ).toBe('Jajecznica, Naleśniki');
+
+    expect(
+      atHomeItems?.[1].querySelector('.shopping-list-ingredient')?.textContent,
+    ).toBe('sól');
+    expect(atHomeItems?.[1].querySelector('.shopping-list-amount')).toBeNull();
+    expect(
+      atHomeItems?.[1].querySelector('.shopping-list-dishes')?.textContent,
+    ).toBe('Jajecznica');
+
+    const toBuyList = container.querySelector('.shopping-list-items');
+    expect(
+      toBuyList &&
+        atHomeSection &&
+        Boolean(
+          toBuyList.compareDocumentPosition(atHomeSection) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+    ).toBe(true);
+  });
+
+  it('renders all-at-home message, keeps clear button, hides progress and move button when toBuy is empty and atHome is non-empty', () => {
+    const container = document.createElement('div');
+    const onClear = vi.fn();
+    const atHome: ShoppingItem[] = [
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '3 szt.',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+
+    renderShoppingList(
+      container,
+      [],
+      1,
+      ['jajka'],
+      {
+        onToggleBought: vi.fn(),
+        onClear,
+        onRemoveCustom: vi.fn(),
+        onMoveBoughtToPantry: vi.fn(),
+      },
+      { atHome },
+    );
+
+    expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
+      'Masz w domu wszystko z tej listy.',
+    );
+    expect(container.querySelector('.shopping-list-clear')?.textContent).toBe(
+      'Wyczyść listę',
+    );
+    expect(container.querySelector('.shopping-list-progress')).toBeNull();
+    expect(container.querySelector('.shopping-list-items')).toBeNull();
+    expect(
+      container.querySelector('.shopping-list-move-to-pantry'),
+    ).toBeNull();
+    expect(
+      container.querySelector('.shopping-list-at-home-heading')?.textContent,
+    ).toBe('Masz w domu');
+    expect(
+      container.querySelectorAll('.shopping-list-at-home-item'),
+    ).toHaveLength(1);
+
+    container.querySelector<HTMLButtonElement>('.shopping-list-clear')?.click();
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows move-to-pantry button only when at least one toBuy item is bought and triggers callback on click', () => {
+    const container = document.createElement('div');
+    const onMoveBoughtToPantry = vi.fn();
+    const toBuy: ShoppingItem[] = [
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+    const atHome: ShoppingItem[] = [
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+
+    renderShoppingList(
+      container,
+      toBuy,
+      1,
+      ['jajka'],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+        onMoveBoughtToPantry,
+      },
+      { atHome },
+    );
+    expect(
+      container.querySelector('.shopping-list-move-to-pantry'),
+    ).toBeNull();
+
+    renderShoppingList(
+      container,
+      toBuy,
+      1,
+      ['masło'],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+        onMoveBoughtToPantry,
+      },
+      { atHome },
+    );
+    const moveButton = container.querySelector<HTMLButtonElement>(
+      '.shopping-list-move-to-pantry',
+    );
+    expect(moveButton?.textContent).toBe('Przenieś kupione do domu');
+    moveButton?.click();
+    expect(onMoveBoughtToPantry).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders error alert with role="alert" when errorMessage is provided and hides it when null', () => {
+    const container = document.createElement('div');
+    const toBuy: ShoppingItem[] = [
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+
+    renderShoppingList(
+      container,
+      toBuy,
+      1,
+      ['masło'],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+      },
+      { errorMessage: 'Nie udało się zapisać listy w przeglądarce.' },
+    );
+
+    const alert = container.querySelector('.shopping-list-error');
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.textContent).toBe(
+      'Nie udało się zapisać listy w przeglądarce.',
+    );
+
+    renderShoppingList(
+      container,
+      toBuy,
+      1,
+      ['masło'],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+      },
+      { errorMessage: null },
+    );
+    expect(container.querySelector('.shopping-list-error')).toBeNull();
+  });
+
+  it('does not render atHome section when atHome is empty and escapes HTML in atHome items', () => {
+    const container = document.createElement('div');
+    const atHome: ShoppingItem[] = [
+      {
+        key: '<b>jajka</b>',
+        label: '<b>jajka</b>',
+        amountText: '<i>3 szt.</i>',
+        dishNames: ['<img src=x onerror=alert(1)>'],
+        isCustom: false,
+      },
+    ];
+
+    renderShoppingList(container, [], 1, [], undefined, { atHome: [] });
+    expect(container.querySelector('.shopping-list-at-home')).toBeNull();
+
+    renderShoppingList(container, [], 1, [], undefined, { atHome });
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('i')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(
+      container.querySelector('.shopping-list-at-home .shopping-list-ingredient')
+        ?.textContent,
+    ).toBe('<b>jajka</b>');
+    expect(
+      container.querySelector('.shopping-list-at-home .shopping-list-amount')
+        ?.textContent,
+    ).toBe('<i>3 szt.</i>');
+    expect(
+      container.querySelector('.shopping-list-at-home .shopping-list-dishes')
+        ?.textContent,
+    ).toBe('<img src=x onerror=alert(1)>');
+  });
 });

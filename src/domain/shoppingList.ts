@@ -123,6 +123,24 @@ export function buildShoppingList(
   });
 }
 
+export function splitByPantry(
+  items: ShoppingItem[],
+  keys: Set<string>,
+): { toBuy: ShoppingItem[]; atHome: ShoppingItem[] } {
+  const toBuy: ShoppingItem[] = [];
+  const atHome: ShoppingItem[] = [];
+
+  for (const item of items) {
+    if (!item.isCustom && keys.has(item.key)) {
+      atHome.push(item);
+    } else {
+      toBuy.push(item);
+    }
+  }
+
+  return { toBuy, atHome };
+}
+
 export function addCustom(
   custom: string[],
   text: string,

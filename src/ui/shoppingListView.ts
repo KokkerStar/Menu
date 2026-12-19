@@ -3,12 +3,83 @@ import type { ShoppingItem } from '../domain/shoppingList';
 const EMPTY_SELECTION_MESSAGE =
   'Zaznacz dania na karcie albo dopisz coś poniżej.';
 const NO_INGREDIENTS_MESSAGE = 'Wybrane dania nie mają składników.';
+const ALL_AT_HOME_MESSAGE = 'Masz w domu wszystko z tej listy.';
+const AT_HOME_HEADING = 'Masz w domu';
+const MOVE_TO_PANTRY_BUTTON_TEXT = 'Przenieś kupione do domu';
 
 export type ShoppingListHandlers = {
   onToggleBought: (key: string, isBought: boolean) => void;
   onClear: () => void;
   onRemoveCustom: (key: string) => void;
+  onMoveBoughtToPantry?: () => void;
 };
+
+export type ShoppingListOptions = {
+  atHome?: ShoppingItem[];
+  errorMessage?: string | null;
+};
+
+function createItemContent(item: ShoppingItem): HTMLSpanElement {
+  const content = document.createElement('span');
+  content.className = 'shopping-list-item-content';
+
+  const main = document.createElement('span');
+  main.className = 'shopping-list-main';
+
+  const ingredient = document.createElement('span');
+  ingredient.className = 'shopping-list-ingredient';
+  ingredient.textContent = item.label;
+
+  main.append(ingredient);
+
+  if (item.amountText.length > 0) {
+    const amount = document.createElement('span');
+    amount.className = 'shopping-list-amount';
+    amount.textContent = item.amountText;
+    main.append(document.createTextNode(' '), amount);
+  }
+
+  content.append(main);
+
+  if (item.dishNames.length > 0) {
+    const dishes = document.createElement('span');
+    dishes.className = 'shopping-list-dishes';
+    dishes.textContent = item.dishNames.join(', ');
+    content.append(document.createTextNode(' '), dishes);
+  }
+
+  return content;
+}
+
+function createAtHomeSection(atHome: ShoppingItem[]): HTMLDivElement {
+  const section = document.createElement('div');
+  section.className = 'shopping-list-at-home';
+
+  const heading = document.createElement('h3');
+  heading.className = 'shopping-list-at-home-heading';
+  heading.textContent = AT_HOME_HEADING;
+
+  const list = document.createElement('ul');
+  list.className = 'shopping-list-at-home-items';
+
+  for (const item of atHome) {
+    const li = document.createElement('li');
+    li.className = 'shopping-list-at-home-item';
+    li.append(createItemContent(item));
+    list.append(li);
+  }
+
+  section.append(heading, list);
+  return section;
+}
+
+function createErrorAlert(errorMessage: string): HTMLParagraphElement {
+  const error = document.createElement('p');
+  error.className = 'form-error shopping-list-error';
+  error.setAttribute('role', 'alert');
+  error.textContent = errorMessage;
+  return error;
+}
 
 export function renderShoppingList(
   container: HTMLElement,
@@ -16,7 +87,11 @@ export function renderShoppingList(
   selectedCount: number,
   bought: string[] = [],
   handlers?: ShoppingListHandlers,
+  options?: ShoppingListOptions,
 ): void {
+  const atHome = options?.atHome ?? [];
+  const errorMessage = options?.errorMessage ?? null;
+
   const header = document.createElement('div');
   header.className = 'shopping-list-header';
 
@@ -25,7 +100,8 @@ export function renderShoppingList(
   heading.textContent = 'Lista zakupów';
   header.append(heading);
 
-  const hasCustom = items.some((item) => item.isCustom);
+  const hasCustom =
+    items.some((item) => item.isCustom) || atHome.some((item) => item.isCustom);
 
   if (selectedCount > 0 || hasCustom) {
     const clearButton = document.createElement('button');
@@ -38,12 +114,28 @@ export function renderShoppingList(
     header.append(clearButton);
   }
 
+  const children: HTMLElement[] = [header];
+
   if (items.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'shopping-list-empty';
     empty.textContent =
-      selectedCount > 0 ? NO_INGREDIENTS_MESSAGE : EMPTY_SELECTION_MESSAGE;
-    container.replaceChildren(header, empty);
+      atHome.length > 0
+        ? ALL_AT_HOME_MESSAGE
+        : selectedCount > 0
+          ? NO_INGREDIENTS_MESSAGE
+          : EMPTY_SELECTION_MESSAGE;
+    children.push(empty);
+
+    if (errorMessage !== null && errorMessage.length > 0) {
+      children.push(createErrorAlert(errorMessage));
+    }
+
+    if (atHome.length > 0) {
+      children.push(createAtHomeSection(atHome));
+    }
+
+    container.replaceChildren(...children);
     return;
   }
 
@@ -89,35 +181,7 @@ export function renderShoppingList(
       handlers?.onToggleBought(item.key, checkbox.checked);
     });
 
-    const content = document.createElement('span');
-    content.className = 'shopping-list-item-content';
-
-    const main = document.createElement('span');
-    main.className = 'shopping-list-main';
-
-    const ingredient = document.createElement('span');
-    ingredient.className = 'shopping-list-ingredient';
-    ingredient.textContent = item.label;
-
-    main.append(ingredient);
-
-    if (item.amountText.length > 0) {
-      const amount = document.createElement('span');
-      amount.className = 'shopping-list-amount';
-      amount.textContent = item.amountText;
-      main.append(document.createTextNode(' '), amount);
-    }
-
-    content.append(main);
-
-    if (item.dishNames.length > 0) {
-      const dishes = document.createElement('span');
-      dishes.className = 'shopping-list-dishes';
-      dishes.textContent = item.dishNames.join(', ');
-      content.append(document.createTextNode(' '), dishes);
-    }
-
-    label.append(checkbox, content);
+    label.append(checkbox, createItemContent(item));
     li.append(label);
 
     if (item.isCustom) {
@@ -135,5 +199,26 @@ export function renderShoppingList(
     list.append(li);
   }
 
-  container.replaceChildren(header, meta, list);
+  children.push(meta, list);
+
+  if (boughtCount > 0) {
+    const moveButton = document.createElement('button');
+    moveButton.type = 'button';
+    moveButton.className = 'shopping-list-move-to-pantry';
+    moveButton.textContent = MOVE_TO_PANTRY_BUTTON_TEXT;
+    moveButton.addEventListener('click', () => {
+      handlers?.onMoveBoughtToPantry?.();
+    });
+    children.push(moveButton);
+  }
+
+  if (errorMessage !== null && errorMessage.length > 0) {
+    children.push(createErrorAlert(errorMessage));
+  }
+
+  if (atHome.length > 0) {
+    children.push(createAtHomeSection(atHome));
+  }
+
+  container.replaceChildren(...children);
 }

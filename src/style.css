@@ -629,6 +629,77 @@ h1 {
   text-decoration: line-through;
 }
 
+.shopping-list-move-to-pantry {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.9rem;
+  padding: 0.65rem 1.1rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-on-accent);
+  background-color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.shopping-list-move-to-pantry:hover {
+  background-color: var(--accent-hover);
+}
+
+.shopping-list-move-to-pantry:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.form-error.shopping-list-error {
+  margin: 0.75rem 0 0;
+}
+
+.shopping-list-at-home {
+  margin-top: 1.15rem;
+  padding-top: 0.95rem;
+  border-top: 1px dashed var(--border-card);
+}
+
+.shopping-list-at-home-heading {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.shopping-list-at-home-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shopping-list-at-home-item {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border-divider);
+  opacity: 0.78;
+}
+
+.shopping-list-at-home-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.shopping-list-at-home-item .shopping-list-ingredient {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.shopping-list-at-home-item .shopping-list-amount {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
 .custom-item-form-container {
   margin-top: 1.15rem;
   padding-top: 1rem;
@@ -957,6 +1028,10 @@ h1 {
 
   .shopping-list-heading {
     font-size: 1.5rem;
+  }
+
+  .shopping-list-move-to-pantry {
+    width: auto;
   }
 
   .pantry-section {
