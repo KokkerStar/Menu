@@ -17,7 +17,7 @@ Stronę można dodać do ekranu głównego, żeby otwierała się z własnej iko
 - **Android (Chrome):** menu **⋮** → **„Dodaj do ekranu głównego”**.
 - **iPhone (Safari):** **„Udostępnij”** → **„Do ekranu początkowego”**.
 
-> **Uwaga dla iPhone’a:** aplikacja otwierana z ikony ma **osobne dane** niż strona w Safari. Przed dodaniem ikony pobierz kopię zapasową (**„Pobierz kopię”**), a potem wczytaj ją (**„Wczytaj kopię”**) w aplikacji uruchomionej z ekranu początkowego.
+> **Uwaga dla iPhone’a:** aplikacja otwierana z ikony ma **osobne dane** niż strona w Safari. Przed dodaniem ikony otwórz **Ustawienia** (ikona zębatki w prawym górnym rogu) i pobierz kopię zapasową (**„Pobierz kopię”**), a potem wczytaj ją w ten sam sposób (**„Wczytaj kopię”**) w aplikacji uruchomionej z ekranu początkowego.
 
 ## Komendy
 

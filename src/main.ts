@@ -46,6 +46,7 @@ import { renderCustomItemForm } from './ui/customItemForm';
 import { createDialog } from './ui/dialog';
 import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
+import { createGearIcon } from './ui/icons';
 import { renderMenu } from './ui/menuView';
 import { renderPantry } from './ui/pantryView';
 import { renderRandomPick } from './ui/randomPick';
@@ -78,7 +79,15 @@ if (app) {
 
   const heading = document.createElement('h1');
   heading.textContent = appTitle();
-  header.append(heading);
+
+  const settingsTrigger = document.createElement('button');
+  settingsTrigger.type = 'button';
+  settingsTrigger.className = 'settings-trigger';
+  settingsTrigger.setAttribute('aria-label', 'Ustawienia');
+  settingsTrigger.setAttribute('aria-haspopup', 'dialog');
+  settingsTrigger.append(createGearIcon());
+
+  header.append(heading, settingsTrigger);
 
   const addDishAction = document.createElement('div');
   addDishAction.className = 'add-dish-action';
@@ -915,11 +924,20 @@ if (app) {
     addDishDialog.open();
   });
 
+  const settingsDialog = createDialog({
+    id: 'settings-dialog',
+    title: 'Ustawienia',
+    initialFocus: '.backup-export',
+  });
+
+  const settingsSections = document.createElement('div');
+  settingsSections.className = 'settings-sections';
+
   const backupSection = document.createElement('section');
-  backupSection.className = 'backup-section';
+  backupSection.className = 'settings-section backup-section';
   backupSection.setAttribute('aria-label', 'Kopia zapasowa');
 
-  renderBackupPanel(backupSection, {
+  const backupPanel = renderBackupPanel(backupSection, {
     onExport: () => {
       downloadTextFile(
         backupFileName(new Date()),
@@ -1047,14 +1065,22 @@ if (app) {
     },
   });
 
+  settingsSections.append(backupSection);
+  settingsDialog.body.append(settingsSections);
+
+  settingsTrigger.addEventListener('click', () => {
+    backupPanel.clearStatus();
+    settingsDialog.open();
+  });
+
   page.append(
     card,
     shoppingSection,
     pantrySection,
-    backupSection,
     addDishDialog.element,
     shoppingCustomDialog.element,
     pantryCustomDialog.element,
+    settingsDialog.element,
   );
   app.replaceChildren(page);
 }
