@@ -46,11 +46,12 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T11 ✅ | Własne pozycje | Dopisywanie do listy zakupów rzeczy spoza dań. → `docs/tasks/T11-wlasne-pozycje.md` |
 | T12 ✅ | Ilości składników | Opcjonalna ilość w tekście składnika („mąka 500 g”), sumowana na liście zakupów. → `docs/tasks/T12-ilosci-skladnikow.md` |
 | T13 ✅ | Ilości: wygoda | Podpowiedzi w formularzach, odhaczenie znika po zmianie ilości. → `docs/tasks/T13-ilosci-wygoda.md` |
-| T14 | Mam w domu | Lista rzeczy, które mam w domu („lodówka”). → `docs/tasks/T14-mam-w-domu.md` |
-| T15 | Co ugotuję | Czego brakuje do dania, filtr dań, do których mam wszystko. → `docs/tasks/T15-co-ugotuje.md` |
-| T16 | Zakupy i dom | Rzeczy z domu schodzą z listy zakupów, kupione trafiają do domu. → `docs/tasks/T16-zakupy-i-dom.md` |
+| T14 ✅ | Mam w domu | Lista rzeczy, które mam w domu („lodówka”). → `docs/tasks/T14-mam-w-domu.md` |
+| T15 ✅ | Co ugotuję | Czego brakuje do dania, filtr dań, do których mam wszystko. → `docs/tasks/T15-co-ugotuje.md` |
+| T16 ✅ | Zakupy i dom | Rzeczy z domu schodzą z listy zakupów, kupione trafiają do domu. → `docs/tasks/T16-zakupy-i-dom.md` |
+| T17 | Pełna kopia zapasowa | Plik kopii obejmuje też „Mam w domu” i listę zakupów, stare pliki nadal działają. → `docs/tasks/T17-pelna-kopia.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami działa (T09–T13), teraz budujemy „lodówkę” (T14–T16).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13) i „lodówka” (T14–T16) działają, teraz rozszerzamy kopię zapasową (T17).
 
 ## Przyszły kierunek (NIE w MVP)
 
