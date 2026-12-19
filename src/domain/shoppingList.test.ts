@@ -4,7 +4,10 @@ import {
   buildShoppingList,
   ingredientKey,
   keepExisting,
+  keepListed,
+  toggleBought,
   toggleSelected,
+  type ShoppingItem,
 } from './shoppingList';
 
 describe('ingredientKey', () => {
@@ -186,5 +189,53 @@ describe('keepExisting', () => {
 
     expect(kept).toEqual(['3', '1']);
     expect(selectedIds).toEqual(['3', '2', '1', '3', 'missing']);
+  });
+});
+
+describe('toggleBought', () => {
+  it('adds a key when isBought is true without duplicates or mutation', () => {
+    const initial = ['jajka', 'jajka'];
+
+    const added = toggleBought(initial, 'masło', true);
+    expect(added).toEqual(['jajka', 'masło']);
+    expect(initial).toEqual(['jajka', 'jajka']);
+
+    const alreadyPresent = toggleBought(added, 'masło', true);
+    expect(alreadyPresent).toEqual(['jajka', 'masło']);
+    expect(alreadyPresent).not.toBe(added);
+  });
+
+  it('removes a key when isBought is false without mutating input', () => {
+    const initial = ['jajka', 'masło', 'mleko', 'masło'];
+
+    const removed = toggleBought(initial, 'masło', false);
+    expect(removed).toEqual(['jajka', 'mleko']);
+    expect(initial).toEqual(['jajka', 'masło', 'mleko', 'masło']);
+
+    const unchanged = toggleBought(removed, 'sól', false);
+    expect(unchanged).toEqual(['jajka', 'mleko']);
+    expect(unchanged).not.toBe(removed);
+  });
+});
+
+describe('keepListed', () => {
+  it('keeps only keys present in items without duplicates or mutation', () => {
+    const items: ShoppingItem[] = [
+      { key: 'jajka', label: 'jajka', dishNames: ['Jajecznica'] },
+      { key: 'masło', label: 'masło', dishNames: ['Jajecznica'] },
+    ];
+    const bought = ['masło', 'mleko', 'jajka', 'masło', 'sól'];
+
+    const kept = keepListed(bought, items);
+
+    expect(kept).toEqual(['masło', 'jajka']);
+    expect(bought).toEqual(['masło', 'mleko', 'jajka', 'masło', 'sól']);
+  });
+
+  it('returns an empty array when items list is empty', () => {
+    const bought = ['jajka', 'masło'];
+
+    expect(keepListed(bought, [])).toEqual([]);
+    expect(bought).toEqual(['jajka', 'masło']);
   });
 });
