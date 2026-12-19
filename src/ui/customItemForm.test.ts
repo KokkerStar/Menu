@@ -22,6 +22,7 @@ describe('renderCustomItemForm', () => {
     const input = container.querySelector<HTMLInputElement>(`#${label?.htmlFor}`);
     expect(input?.tagName).toBe('INPUT');
     expect(input?.type).toBe('text');
+    expect(input?.placeholder).toBe('np. kawa, woda 6 szt.');
 
     const button = container.querySelector<HTMLButtonElement>(
       'button[type="submit"]',

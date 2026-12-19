@@ -697,6 +697,13 @@ h1 {
   min-height: 5.5rem;
 }
 
+.form-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
 .add-dish-submit {
   width: 100%;
   min-height: 3rem;

@@ -44,7 +44,15 @@ export function renderAddDishForm(
   ingredientsInput.name = 'ingredients';
   ingredientsInput.rows = 3;
 
-  ingredientsField.append(ingredientsLabel, ingredientsInput);
+  const ingredientsHint = document.createElement('p');
+  ingredientsHint.className = 'form-hint';
+  ingredientsHint.id = 'dish-ingredients-hint';
+  ingredientsHint.textContent =
+    'Ilość jest opcjonalna, np. mąka 500 g, mleko 0,5 l, jajka 3';
+
+  ingredientsInput.setAttribute('aria-describedby', ingredientsHint.id);
+
+  ingredientsField.append(ingredientsLabel, ingredientsInput, ingredientsHint);
 
   const submitButton = document.createElement('button');
   submitButton.className = 'add-dish-submit';

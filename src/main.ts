@@ -6,6 +6,7 @@ import { filterDishes } from './domain/filterDishes';
 import {
   addCustom,
   buildShoppingList,
+  dropChangedBought,
   keepExisting,
   keepListed,
   removeCustom,
@@ -105,9 +106,13 @@ if (app) {
         targetCheckbox?.focus();
       },
       onRemoveCustom: (key) => {
+        const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
         customItems = removeCustom(customItems, key);
         const nextItems = buildShoppingList(dishes, selectedIds, customItems);
-        bought = keepListed(bought, nextItems);
+        bought = keepListed(
+          dropChangedBought(bought, beforeItems, nextItems),
+          nextItems,
+        );
         saveShopping(window.localStorage, {
           dishIds: selectedIds,
           bought,
@@ -133,10 +138,10 @@ if (app) {
     });
   };
 
-  const syncShoppingList = () => {
+  const syncShoppingList = (beforeItems: ShoppingItem[]) => {
     selectedIds = keepExisting(selectedIds, dishes);
     const items = buildShoppingList(dishes, selectedIds, customItems);
-    bought = keepListed(bought, items);
+    bought = keepListed(dropChangedBought(bought, beforeItems, items), items);
     saveShopping(window.localStorage, {
       dishIds: selectedIds,
       bought,
@@ -167,10 +172,14 @@ if (app) {
           if (!window.confirm(`Usunąć „${dish.name}”?`)) {
             return;
           }
+          const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
           dishes = removeDish(dishes, id);
           selectedIds = keepExisting(selectedIds, dishes);
           const items = buildShoppingList(dishes, selectedIds, customItems);
-          bought = keepListed(bought, items);
+          bought = keepListed(
+            dropChangedBought(bought, beforeItems, items),
+            items,
+          );
           if (editingId === id) {
             editingId = null;
             editDraft = null;
@@ -188,8 +197,9 @@ if (app) {
       {
         selectedIds,
         onToggle: (id, selected) => {
+          const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
           selectedIds = toggleSelected(selectedIds, id, selected);
-          syncShoppingList();
+          syncShoppingList(beforeItems);
         },
       },
     );
@@ -210,12 +220,13 @@ if (app) {
             if ('error' in result) {
               return result.error;
             }
+            const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
             dishes = result;
             editingId = null;
             editDraft = null;
             saveDishes(window.localStorage, dishes);
             updateMenu();
-            syncShoppingList();
+            syncShoppingList(beforeItems);
             return null;
           },
           () => {
@@ -244,17 +255,22 @@ if (app) {
   updateShoppingList(initialItems);
 
   renderCustomItemForm(customItemFormContainer, (text) => {
-    const currentItems = buildShoppingList(dishes, selectedIds, customItems);
-    const result = addCustom(customItems, text, currentItems);
+    const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
+    const result = addCustom(customItems, text, beforeItems);
     if ('error' in result) {
       return result.error;
     }
 
     const nextCustom = result.custom;
+    const nextItems = buildShoppingList(dishes, selectedIds, nextCustom);
+    const nextBought = keepListed(
+      dropChangedBought(bought, beforeItems, nextItems),
+      nextItems,
+    );
     try {
       saveShopping(window.localStorage, {
         dishIds: selectedIds,
-        bought,
+        bought: nextBought,
         custom: nextCustom,
       });
     } catch {
@@ -262,7 +278,8 @@ if (app) {
     }
 
     customItems = nextCustom;
-    updateShoppingList(buildShoppingList(dishes, selectedIds, customItems));
+    bought = nextBought;
+    updateShoppingList(nextItems);
     return null;
   });
 
@@ -305,10 +322,14 @@ if (app) {
         return SAVE_BACKUP_ERROR_MESSAGE;
       }
 
+      const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
       dishes = parsed;
       selectedIds = keepExisting(selectedIds, dishes);
       const items = buildShoppingList(dishes, selectedIds, customItems);
-      bought = keepListed(bought, items);
+      bought = keepListed(
+        dropChangedBought(bought, beforeItems, items),
+        items,
+      );
       saveShopping(window.localStorage, {
         dishIds: selectedIds,
         bought,

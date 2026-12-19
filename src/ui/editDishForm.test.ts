@@ -47,6 +47,27 @@ describe('renderEditDishForm', () => {
     expect(cancelButton?.textContent).toBe('Anuluj');
   });
 
+  it('renders quantity hint below ingredients textarea linked via unique aria-describedby', () => {
+    const container = document.createElement('div');
+    renderEditDishForm(container, sampleDish, () => null, vi.fn());
+
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>(
+      '#edit-dish-ingredients-input',
+    );
+    expect(ingredientsInput).not.toBeNull();
+
+    const hintId = ingredientsInput!.getAttribute('aria-describedby');
+    expect(hintId).toBe('edit-dish-ingredients-hint');
+    expect(hintId).not.toBe('dish-ingredients-hint');
+
+    const hint = container.querySelector<HTMLElement>(`#${hintId}`);
+    expect(hint).not.toBeNull();
+    expect(hint!.textContent).toBe(
+      'Ilość jest opcjonalna, np. mąka 500 g, mleko 0,5 l, jajka 3',
+    );
+    expect(ingredientsInput!.nextElementSibling).toBe(hint);
+  });
+
   it('calls onSave with edited values and keeps error hidden when save succeeds', () => {
     const container = document.createElement('div');
     const onSave = vi.fn<(name: string, ingredientsText: string) => string | null>(() => null);

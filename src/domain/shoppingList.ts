@@ -225,3 +225,24 @@ export function keepListed(bought: string[], items: ShoppingItem[]): string[] {
 
   return result;
 }
+
+export function dropChangedBought(
+  bought: string[],
+  before: ShoppingItem[],
+  after: ShoppingItem[],
+): string[] {
+  const beforeAmountByKey = new Map<string, string>();
+  for (const item of before) {
+    beforeAmountByKey.set(item.key, item.amountText);
+  }
+
+  const changedKeys = new Set<string>();
+  for (const item of after) {
+    const previousAmount = beforeAmountByKey.get(item.key);
+    if (previousAmount !== undefined && previousAmount !== item.amountText) {
+      changedKeys.add(item.key);
+    }
+  }
+
+  return bought.filter((key) => !changedKeys.has(key));
+}
