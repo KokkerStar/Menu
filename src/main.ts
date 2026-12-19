@@ -1,4 +1,5 @@
 import './style.css';
+import { registerServiceWorker } from './registerServiceWorker';
 import { appTitle } from './domain/appTitle';
 import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish, type Dish } from './domain/dish';
@@ -974,3 +975,5 @@ if (app) {
   );
   app.replaceChildren(page);
 }
+
+registerServiceWorker();

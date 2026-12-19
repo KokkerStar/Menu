@@ -4,6 +4,8 @@
 
 Strona jest dostępna pod adresem: <https://kokkerstar.github.io/Menu/>
 
+Po pierwszym otwarciu z internetem Menu działa także bez dostępu do sieci, a przy połączeniu z internetem pobiera najnowszą wersję.
+
 ## Przechowywanie danych
 
 Wszystkie dania są zapisywane wyłącznie lokalnie w przeglądarce (`localStorage`) na danym urządzeniu. Aplikacja nie korzysta z serwera ani logowania, więc dane nie synchronizują się między urządzeniami ani przeglądarkami.
