@@ -24,13 +24,18 @@ import {
   toggleSelected,
   type ShoppingItem,
 } from './domain/shoppingList';
-import { loadDishes, saveDishes } from './storage/dishStorage';
+import { loadDishes, saveDishes, STORAGE_KEY } from './storage/dishStorage';
 import {
   loadPantry,
   PANTRY_STORAGE_KEY,
   savePantry,
 } from './storage/pantryStorage';
-import { loadShopping, saveShopping } from './storage/shoppingStorage';
+import { saveAllOrNothing } from './storage/saveAllOrNothing';
+import {
+  loadShopping,
+  saveShopping,
+  SHOPPING_STORAGE_KEY,
+} from './storage/shoppingStorage';
 import { renderAddDishForm } from './ui/addDishForm';
 import { renderAvailabilityFilter } from './ui/availabilityFilter';
 import { renderBackupPanel } from './ui/backupPanel';
@@ -47,7 +52,7 @@ const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
 const EMPTY_AVAILABILITY_MESSAGE =
   'Do żadnego dania nie masz wszystkich składników.';
 const READY_AVAILABILITY_TEXT = 'Masz wszystko';
-const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać dań w przeglądarce.';
+const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const CLEAR_SHOPPING_CONFIRM_MESSAGE =
@@ -628,7 +633,18 @@ if (app) {
 
   renderBackupPanel(backupSection, {
     onExport: () => {
-      downloadTextFile(backupFileName(new Date()), createBackup(dishes));
+      downloadTextFile(
+        backupFileName(new Date()),
+        createBackup({
+          dishes,
+          pantry,
+          shopping: {
+            dishIds: selectedIds,
+            bought,
+            custom: customItems,
+          },
+        }),
+      );
     },
     onImport: (text) => {
       const parsed = parseBackup(text);
@@ -636,39 +652,108 @@ if (app) {
         return parsed.error;
       }
 
+      if (parsed.version === 2) {
+        const confirmed = window.confirm(
+          `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}) i lista zakupów zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}).`,
+        );
+        if (!confirmed) {
+          return null;
+        }
+
+        const nextDishes = parsed.dishes;
+        const nextPantry = parsed.pantry;
+        const nextSelectedIds = keepExisting(parsed.shopping.dishIds, nextDishes);
+        const nextCustom = parsed.shopping.custom;
+        const nextSplit = getSplitShoppingList(
+          nextDishes,
+          nextSelectedIds,
+          nextCustom,
+          nextPantry,
+        );
+        const nextBought = keepListed(parsed.shopping.bought, nextSplit.toBuy);
+
+        const saved = saveAllOrNothing(
+          window.localStorage,
+          [STORAGE_KEY, PANTRY_STORAGE_KEY, SHOPPING_STORAGE_KEY],
+          () => {
+            saveDishes(window.localStorage, nextDishes);
+            savePantry(window.localStorage, nextPantry);
+            saveShopping(window.localStorage, {
+              dishIds: nextSelectedIds,
+              bought: nextBought,
+              custom: nextCustom,
+            });
+          },
+        );
+        if (!saved) {
+          return SAVE_BACKUP_ERROR_MESSAGE;
+        }
+
+        dishes = nextDishes;
+        pantry = nextPantry;
+        selectedIds = nextSelectedIds;
+        customItems = nextCustom;
+        bought = nextBought;
+        editingId = null;
+        editDraft = null;
+        shoppingError = null;
+        shoppingNeedsBoughtSync = false;
+        updatePantry();
+        syncAvailabilityFilter();
+        updateMenu();
+        updateShoppingList(nextSplit);
+        return `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów.`;
+      }
+
       const confirmed = window.confirm(
-        `Wczytać kopię? Obecne dania (${dishes.length}) zostaną zastąpione daniami z pliku (${parsed.length}).`,
+        `Wczytać kopię? Obecne dania (${dishes.length}) zostaną zastąpione daniami z pliku (${parsed.dishes.length}).`,
       );
       if (!confirmed) {
         return null;
       }
 
-      try {
-        saveDishes(window.localStorage, parsed);
-      } catch {
-        return SAVE_BACKUP_ERROR_MESSAGE;
-      }
-
       const beforeSplit = getSplitShoppingList();
-      dishes = parsed;
-      selectedIds = keepExisting(selectedIds, dishes);
-      const nextSplit = getSplitShoppingList();
-      bought = keepListed(
+      const nextDishes = parsed.dishes;
+      const nextSelectedIds = keepExisting(selectedIds, nextDishes);
+      const nextSplit = getSplitShoppingList(
+        nextDishes,
+        nextSelectedIds,
+        customItems,
+        pantry,
+      );
+      const nextBought = keepListed(
         dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
         nextSplit.toBuy,
       );
-      saveShopping(window.localStorage, {
-        dishIds: selectedIds,
-        bought,
-        custom: customItems,
-      });
+
+      const saved = saveAllOrNothing(
+        window.localStorage,
+        [STORAGE_KEY, SHOPPING_STORAGE_KEY],
+        () => {
+          saveDishes(window.localStorage, nextDishes);
+          saveShopping(window.localStorage, {
+            dishIds: nextSelectedIds,
+            bought: nextBought,
+            custom: customItems,
+          });
+        },
+      );
+      if (!saved) {
+        return SAVE_BACKUP_ERROR_MESSAGE;
+      }
+
+      dishes = nextDishes;
+      selectedIds = nextSelectedIds;
+      bought = nextBought;
       editingId = null;
       editDraft = null;
       shoppingError = null;
       shoppingNeedsBoughtSync = false;
+      updatePantry();
+      syncAvailabilityFilter();
       updateMenu();
       updateShoppingList(nextSplit);
-      return `Wczytano dania: ${parsed.length}.`;
+      return `Wczytano dania: ${nextDishes.length}. Starsza kopia zawiera tylko dania.`;
     },
   });
 

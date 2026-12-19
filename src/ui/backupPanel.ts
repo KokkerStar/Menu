@@ -34,6 +34,11 @@ export function renderBackupPanel(
   heading.className = 'backup-heading';
   heading.textContent = 'Kopia zapasowa';
 
+  const description = document.createElement('p');
+  description.className = 'backup-description';
+  description.textContent =
+    'Kopia obejmuje dania, „Mam w domu” i listę zakupów.';
+
   const actions = document.createElement('div');
   actions.className = 'backup-actions';
 
@@ -102,5 +107,5 @@ export function renderBackupPanel(
     })();
   });
 
-  container.replaceChildren(heading, actions, status);
+  container.replaceChildren(heading, description, actions, status);
 }
