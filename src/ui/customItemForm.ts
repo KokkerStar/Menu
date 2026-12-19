@@ -20,6 +20,7 @@ export function renderCustomItemForm(
   input.name = 'customItem';
   input.type = 'text';
   input.autocomplete = 'off';
+  input.placeholder = 'np. kawa, woda 6 szt.';
 
   const submitButton = document.createElement('button');
   submitButton.className = 'custom-item-submit';

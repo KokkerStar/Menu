@@ -56,6 +56,14 @@ export function renderEditDishForm(
     ? options.draft.ingredientsText
     : ingredientsToText(dish.ingredients);
 
+  const ingredientsHint = document.createElement('p');
+  ingredientsHint.className = 'form-hint';
+  ingredientsHint.id = 'edit-dish-ingredients-hint';
+  ingredientsHint.textContent =
+    'Ilość jest opcjonalna, np. mąka 500 g, mleko 0,5 l, jajka 3';
+
+  ingredientsInput.setAttribute('aria-describedby', ingredientsHint.id);
+
   if (options?.onDraftChange) {
     const onDraftChange = options.onDraftChange;
     const handleDraftChange = () => {
@@ -65,7 +73,7 @@ export function renderEditDishForm(
     ingredientsInput.addEventListener('input', handleDraftChange);
   }
 
-  ingredientsField.append(ingredientsLabel, ingredientsInput);
+  ingredientsField.append(ingredientsLabel, ingredientsInput, ingredientsHint);
 
   const actions = document.createElement('div');
   actions.className = 'edit-dish-actions';

@@ -41,6 +41,26 @@ describe('renderAddDishForm', () => {
     expect(submitButton?.textContent).toBe('Dodaj');
   });
 
+  it('renders quantity hint below ingredients textarea linked via aria-describedby', () => {
+    const container = document.createElement('div');
+    renderAddDishForm(container, vi.fn());
+
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>(
+      '#dish-ingredients-input',
+    );
+    expect(ingredientsInput).not.toBeNull();
+
+    const hintId = ingredientsInput!.getAttribute('aria-describedby');
+    expect(hintId).toBe('dish-ingredients-hint');
+
+    const hint = container.querySelector<HTMLElement>(`#${hintId}`);
+    expect(hint).not.toBeNull();
+    expect(hint!.textContent).toBe(
+      'Ilość jest opcjonalna, np. mąka 500 g, mleko 0,5 l, jajka 3',
+    );
+    expect(ingredientsInput!.nextElementSibling).toBe(hint);
+  });
+
   it('calls onAdd with the created dish and clears the form on valid submit', () => {
     const container = document.createElement('div');
     const onAdd = vi.fn<(dish: Dish) => void>();

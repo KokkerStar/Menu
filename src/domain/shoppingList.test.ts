@@ -3,6 +3,7 @@ import type { Dish } from './dish';
 import {
   addCustom,
   buildShoppingList,
+  dropChangedBought,
   ingredientKey,
   keepExisting,
   keepListed,
@@ -702,5 +703,173 @@ describe('keepListed', () => {
 
     expect(keepListed(bought, [])).toEqual([]);
     expect(bought).toEqual(['jajka', 'masło']);
+  });
+});
+
+describe('dropChangedBought', () => {
+  it('removes bought mark when an item is on both lists with a different amountText', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Naleśniki', ingredients: ['mąka 500 g', 'mleko 500 ml'] },
+      { id: '2', name: 'Ciasto', ingredients: ['mąka 250 g', 'cukier 100 g'] },
+    ];
+    const before = buildShoppingList(dishes, ['1']);
+    const after = buildShoppingList(dishes, ['1', '2']);
+    const bought = ['mąka', 'mleko'];
+
+    expect(after.find((item) => item.key === 'mąka')?.amountText).toBe('750 g');
+    expect(dropChangedBought(bought, before, after)).toEqual(['mleko']);
+    expect(bought).toEqual(['mąka', 'mleko']);
+  });
+
+  it('keeps bought mark when an unspecified ingredient gains another unspecified source', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Naleśniki', ingredients: ['mąka', 'mleko'] },
+      { id: '2', name: 'Sos', ingredients: ['mąka'] },
+    ];
+    const before = buildShoppingList(dishes, ['1']);
+    const after = buildShoppingList(dishes, ['1', '2']);
+
+    expect(dropChangedBought(['mąka', 'mleko'], before, after)).toEqual([
+      'mąka',
+      'mleko',
+    ]);
+  });
+
+  it('removes bought mark when amountText changes between empty, quantified, mixed, or decreased', () => {
+    const before: ShoppingItem[] = [
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '500 g',
+        dishNames: ['Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '',
+        dishNames: ['Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '5 szt.',
+        dishNames: ['Naleśniki', 'Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '100 g',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+    const after: ShoppingItem[] = [
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '500 g + bez podanej ilości',
+        dishNames: ['Naleśniki', 'Sos'],
+        isCustom: false,
+      },
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '250 ml + bez podanej ilości',
+        dishNames: ['Naleśniki', 'Koktajl'],
+        isCustom: false,
+      },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '2 szt.',
+        dishNames: ['Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '100 g',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+
+    expect(
+      dropChangedBought(['mąka', 'mleko', 'jajka', 'masło'], before, after),
+    ).toEqual(['masło']);
+  });
+
+  it('keeps items that exist on only one list and leaves filtering removed items to keepListed', () => {
+    const before: ShoppingItem[] = [
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '500 g',
+        dishNames: ['Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '100 g',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+    const after: ShoppingItem[] = [
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '750 g',
+        dishNames: ['Naleśniki', 'Ciasto'],
+        isCustom: false,
+      },
+      {
+        key: 'cukier',
+        label: 'cukier',
+        amountText: '100 g',
+        dishNames: ['Ciasto'],
+        isCustom: false,
+      },
+    ];
+
+    const dropped = dropChangedBought(['mąka', 'masło', 'cukier'], before, after);
+    expect(dropped).toEqual(['masło', 'cukier']);
+    expect(keepListed(dropped, after)).toEqual(['cukier']);
+  });
+
+  it('does not mutate input arrays and returns a new array even when nothing changed', () => {
+    const before: ShoppingItem[] = [
+      {
+        key: 'kawa',
+        label: 'kawa',
+        amountText: '250 g',
+        dishNames: [],
+        isCustom: true,
+      },
+    ];
+    const after: ShoppingItem[] = [
+      {
+        key: 'kawa',
+        label: 'kawa',
+        amountText: '250 g',
+        dishNames: [],
+        isCustom: true,
+      },
+    ];
+    const bought = ['kawa'];
+    const beforeSnapshot = structuredClone(before);
+    const afterSnapshot = structuredClone(after);
+
+    const result = dropChangedBought(bought, before, after);
+
+    expect(result).toEqual(['kawa']);
+    expect(result).not.toBe(bought);
+    expect(bought).toEqual(['kawa']);
+    expect(before).toEqual(beforeSnapshot);
+    expect(after).toEqual(afterSnapshot);
   });
 });
