@@ -1,7 +1,7 @@
 import type { ShoppingItem } from '../domain/shoppingList';
 
 const EMPTY_SELECTION_MESSAGE =
-  'Zaznacz dania na karcie albo dopisz coś poniżej.';
+  'Zaznacz dania na karcie albo kliknij „Dopisz do listy”.';
 const NO_INGREDIENTS_MESSAGE = 'Wybrane dania nie mają składników.';
 const ALL_AT_HOME_MESSAGE = 'Masz w domu wszystko z tej listy.';
 const AT_HOME_HEADING = 'Masz w domu';

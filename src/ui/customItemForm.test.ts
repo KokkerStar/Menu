@@ -164,4 +164,52 @@ describe('renderCustomItemForm', () => {
     ]);
     expect(datalist?.querySelector('b')).toBeNull();
   });
+
+  it('shows trimmed status message in role="status" on success and hides it on typing, error, or clearStatus', () => {
+    const container = document.createElement('div');
+    const onAdd = vi
+      .fn<(text: string) => string | null>()
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce('To już jest na liście.')
+      .mockReturnValueOnce(null);
+
+    const handle = renderCustomItemForm(container, onAdd);
+    const input = container.querySelector<HTMLInputElement>('input');
+    const status = container.querySelector<HTMLElement>('[role="status"]');
+
+    expect(status).not.toBeNull();
+    expect(status?.hidden).toBe(true);
+
+    input!.value = '  <b>kawa</b>  ';
+    submitForm(container);
+
+    expect(status?.hidden).toBe(false);
+    expect(status?.textContent).toBe('Dopisano: <b>kawa</b>.');
+    expect(status?.querySelector('b')).toBeNull();
+
+    input!.value = 'h';
+    input!.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(status?.hidden).toBe(true);
+    expect(status?.textContent).toBe('');
+
+    input!.value = 'herbata';
+    submitForm(container);
+    expect(status?.hidden).toBe(false);
+    expect(status?.textContent).toBe('Dopisano: herbata.');
+
+    input!.value = 'herbata';
+    submitForm(container);
+    expect(status?.hidden).toBe(true);
+    expect(status?.textContent).toBe('');
+
+    input!.value = 'cukier';
+    submitForm(container);
+    expect(status?.hidden).toBe(false);
+    expect(status?.textContent).toBe('Dopisano: cukier.');
+
+    handle.clearStatus();
+    expect(status?.hidden).toBe(true);
+    expect(status?.textContent).toBe('');
+  });
 });

@@ -3,12 +3,8 @@ import { newId } from '../domain/newId';
 
 export function renderAddDishForm(
   container: HTMLElement,
-  onAdd: (dish: Dish) => void,
+  onAdd: (dish: Dish) => string | null,
 ): void {
-  const heading = document.createElement('h2');
-  heading.className = 'add-dish-heading';
-  heading.textContent = 'Dodaj danie';
-
   const form = document.createElement('form');
   form.className = 'add-dish-form';
   form.noValidate = true;
@@ -77,13 +73,20 @@ export function renderAddDishForm(
       return;
     }
 
+    const saveError = onAdd(result);
+    if (saveError !== null) {
+      errorMessage.textContent = saveError;
+      errorMessage.hidden = false;
+      nameInput.removeAttribute('aria-invalid');
+      return;
+    }
+
     errorMessage.textContent = '';
     errorMessage.hidden = true;
     nameInput.removeAttribute('aria-invalid');
     nameInput.value = '';
     ingredientsInput.value = '';
-    onAdd(result);
   });
 
-  container.replaceChildren(heading, form, errorMessage);
+  container.replaceChildren(form, errorMessage);
 }

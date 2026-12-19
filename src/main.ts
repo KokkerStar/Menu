@@ -43,6 +43,7 @@ import { renderAvailabilityFilter } from './ui/availabilityFilter';
 import { renderBackupPanel } from './ui/backupPanel';
 import { renderCookedPanel } from './ui/cookedPanel';
 import { renderCustomItemForm } from './ui/customItemForm';
+import { createDialog } from './ui/dialog';
 import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
 import { renderMenu } from './ui/menuView';
@@ -57,6 +58,7 @@ const EMPTY_AVAILABILITY_MESSAGE =
 const READY_AVAILABILITY_TEXT = 'Masz wszystko';
 const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
 const SAVE_COOKED_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
+const SAVE_DISH_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const CLEAR_SHOPPING_CONFIRM_MESSAGE =
@@ -77,6 +79,28 @@ if (app) {
   const heading = document.createElement('h1');
   heading.textContent = appTitle();
   header.append(heading);
+
+  const addDishAction = document.createElement('div');
+  addDishAction.className = 'add-dish-action';
+
+  const addDishTrigger = document.createElement('button');
+  addDishTrigger.type = 'button';
+  addDishTrigger.className = 'add-dish-trigger';
+  addDishTrigger.setAttribute('aria-haspopup', 'dialog');
+
+  const addDishPlus = document.createElement('span');
+  addDishPlus.className = 'add-dish-trigger-icon';
+  addDishPlus.setAttribute('aria-hidden', 'true');
+  addDishPlus.textContent = '+';
+
+  addDishTrigger.append(addDishPlus, document.createTextNode(' Dodaj danie'));
+
+  const addDishStatus = document.createElement('p');
+  addDishStatus.className = 'form-status add-dish-status';
+  addDishStatus.setAttribute('role', 'status');
+  addDishStatus.hidden = true;
+
+  addDishAction.append(addDishTrigger, addDishStatus);
 
   const controls = document.createElement('section');
   controls.className = 'menu-controls';
@@ -172,10 +196,17 @@ if (app) {
   const shoppingListContainer = document.createElement('div');
   shoppingListContainer.className = 'shopping-list-container';
 
-  const customItemFormContainer = document.createElement('div');
-  customItemFormContainer.className = 'custom-item-form-container';
+  const shoppingActionContainer = document.createElement('div');
+  shoppingActionContainer.className = 'shopping-action-container';
 
-  shoppingSection.append(shoppingListContainer, customItemFormContainer);
+  const shoppingAddTrigger = document.createElement('button');
+  shoppingAddTrigger.type = 'button';
+  shoppingAddTrigger.className = 'panel-add-trigger shopping-add-trigger';
+  shoppingAddTrigger.setAttribute('aria-haspopup', 'dialog');
+  shoppingAddTrigger.textContent = 'Dopisz do listy';
+
+  shoppingActionContainer.append(shoppingAddTrigger);
+  shoppingSection.append(shoppingListContainer, shoppingActionContainer);
 
   const pantrySection = document.createElement('section');
   pantrySection.className = 'pantry-section';
@@ -184,10 +215,17 @@ if (app) {
   const pantryListContainer = document.createElement('div');
   pantryListContainer.className = 'pantry-list-container';
 
-  const pantryFormContainer = document.createElement('div');
-  pantryFormContainer.className = 'pantry-form-container';
+  const pantryActionContainer = document.createElement('div');
+  pantryActionContainer.className = 'pantry-action-container';
 
-  pantrySection.append(pantryListContainer, pantryFormContainer);
+  const pantryAddTrigger = document.createElement('button');
+  pantryAddTrigger.type = 'button';
+  pantryAddTrigger.className = 'panel-add-trigger pantry-add-trigger';
+  pantryAddTrigger.setAttribute('aria-haspopup', 'dialog');
+  pantryAddTrigger.textContent = 'Dopisz do domu';
+
+  pantryActionContainer.append(pantryAddTrigger);
+  pantrySection.append(pantryListContainer, pantryActionContainer);
 
   const availabilityFilter = renderAvailabilityFilter(
     availabilityFilterContainer,
@@ -753,46 +791,66 @@ if (app) {
   updateMenu();
   updateShoppingList(initialSplit);
 
-  renderCustomItemForm(customItemFormContainer, (text) => {
-    const beforeSplit = getSplitShoppingList();
-    const result = addCustom(customItems, text, beforeSplit.toBuy);
-    if ('error' in result) {
-      return result.error;
-    }
+  const shoppingCustomDialog = createDialog({
+    id: 'shopping-custom-dialog',
+    title: 'Dopisz do listy',
+    initialFocus: '#custom-item-input',
+  });
 
-    const nextCustom = result.custom;
-    const nextSplit = getSplitShoppingList(
-      dishes,
-      selectedIds,
-      nextCustom,
-      pantry,
-    );
-    const nextBought = keepListed(
-      dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
-      nextSplit.toBuy,
-    );
-    try {
-      saveShopping(window.localStorage, {
-        dishIds: selectedIds,
-        bought: nextBought,
-        custom: nextCustom,
-      });
-    } catch {
-      return SAVE_SHOPPING_ERROR_MESSAGE;
-    }
+  const shoppingCustomForm = renderCustomItemForm(
+    shoppingCustomDialog.body,
+    (text) => {
+      const beforeSplit = getSplitShoppingList();
+      const result = addCustom(customItems, text, beforeSplit.toBuy);
+      if ('error' in result) {
+        return result.error;
+      }
 
-    customItems = nextCustom;
-    bought = nextBought;
-    shoppingError = null;
-    shoppingNeedsBoughtSync = false;
-    updateShoppingList(nextSplit);
-    return null;
+      const nextCustom = result.custom;
+      const nextSplit = getSplitShoppingList(
+        dishes,
+        selectedIds,
+        nextCustom,
+        pantry,
+      );
+      const nextBought = keepListed(
+        dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+        nextSplit.toBuy,
+      );
+      try {
+        saveShopping(window.localStorage, {
+          dishIds: selectedIds,
+          bought: nextBought,
+          custom: nextCustom,
+        });
+      } catch {
+        return SAVE_SHOPPING_ERROR_MESSAGE;
+      }
+
+      customItems = nextCustom;
+      bought = nextBought;
+      shoppingError = null;
+      shoppingNeedsBoughtSync = false;
+      updateShoppingList(nextSplit);
+      return null;
+    },
+  );
+
+  shoppingAddTrigger.addEventListener('click', () => {
+    shoppingCustomForm.clearStatus();
+    shoppingCustomDialog.open();
   });
 
   updatePantry();
 
-  renderCustomItemForm(
-    pantryFormContainer,
+  const pantryCustomDialog = createDialog({
+    id: 'pantry-custom-dialog',
+    title: 'Dopisz do domu',
+    initialFocus: '#pantry-item-input',
+  });
+
+  const pantryCustomForm = renderCustomItemForm(
+    pantryCustomDialog.body,
     (text) => {
       const result = addToPantry(pantry, text);
       if ('error' in result) {
@@ -822,16 +880,39 @@ if (app) {
     },
   );
 
-  card.append(header, controls, menuList);
+  pantryAddTrigger.addEventListener('click', () => {
+    pantryCustomForm.clearStatus();
+    pantryCustomDialog.open();
+  });
 
-  const addDishSection = document.createElement('section');
-  addDishSection.className = 'add-dish-section';
-  addDishSection.setAttribute('aria-label', 'Dodaj danie');
+  card.append(header, addDishAction, controls, menuList);
 
-  renderAddDishForm(addDishSection, (newDish) => {
-    dishes = [...dishes, newDish];
-    saveDishes(window.localStorage, dishes);
+  const addDishDialog = createDialog({
+    id: 'add-dish-dialog',
+    title: 'Dodaj danie',
+    initialFocus: '#dish-name-input',
+  });
+
+  renderAddDishForm(addDishDialog.body, (newDish) => {
+    const nextDishes = [...dishes, newDish];
+    try {
+      saveDishes(window.localStorage, nextDishes);
+    } catch {
+      return SAVE_DISH_ERROR_MESSAGE;
+    }
+
+    dishes = nextDishes;
     updateMenu();
+    addDishDialog.close();
+    addDishStatus.textContent = `Dodano danie: ${newDish.name}.`;
+    addDishStatus.hidden = false;
+    return null;
+  });
+
+  addDishTrigger.addEventListener('click', () => {
+    addDishStatus.textContent = '';
+    addDishStatus.hidden = true;
+    addDishDialog.open();
   });
 
   const backupSection = document.createElement('section');
@@ -970,8 +1051,10 @@ if (app) {
     card,
     shoppingSection,
     pantrySection,
-    addDishSection,
     backupSection,
+    addDishDialog.element,
+    shoppingCustomDialog.element,
+    pantryCustomDialog.element,
   );
   app.replaceChildren(page);
 }
