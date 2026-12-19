@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Dish } from './dish';
+import { moveBoughtToPantry } from './pantry';
 import {
   addCustom,
   buildShoppingList,
@@ -66,6 +67,8 @@ describe('buildShoppingList', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica na maśle', 'Naleśniki z serem'],
         isCustom: false,
       },
@@ -73,6 +76,8 @@ describe('buildShoppingList', () => {
         key: 'masło',
         label: 'masło',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica na maśle'],
         isCustom: false,
       },
@@ -80,6 +85,8 @@ describe('buildShoppingList', () => {
         key: 'szczypiorek',
         label: 'szczypiorek',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica na maśle'],
         isCustom: false,
       },
@@ -87,6 +94,8 @@ describe('buildShoppingList', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki z serem'],
         isCustom: false,
       },
@@ -94,6 +103,8 @@ describe('buildShoppingList', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki z serem'],
         isCustom: false,
       },
@@ -101,6 +112,8 @@ describe('buildShoppingList', () => {
         key: 'twaróg',
         label: 'twaróg',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki z serem'],
         isCustom: false,
       },
@@ -126,6 +139,8 @@ describe('buildShoppingList', () => {
         key: 'śmietana 18%',
         label: 'Śmietana  18%',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Sos', 'Zupa'],
         isCustom: false,
       },
@@ -133,6 +148,8 @@ describe('buildShoppingList', () => {
         key: 'oliwa z oliwek',
         label: 'Oliwa z oliwek',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Sos', 'Zupa'],
         isCustom: false,
       },
@@ -153,6 +170,8 @@ describe('buildShoppingList', () => {
         key: 'mąka',
         label: 'Mąka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Ciasto'],
         isCustom: false,
       },
@@ -160,6 +179,8 @@ describe('buildShoppingList', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Ciasto'],
         isCustom: false,
       },
@@ -177,6 +198,8 @@ describe('buildShoppingList', () => {
         key: 'chleb',
         label: 'chleb',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Tosty'],
         isCustom: false,
       },
@@ -196,6 +219,8 @@ describe('buildShoppingList', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -203,6 +228,8 @@ describe('buildShoppingList', () => {
         key: 'masło',
         label: 'masło',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -210,6 +237,8 @@ describe('buildShoppingList', () => {
         key: 'papier toaletowy',
         label: 'papier toaletowy',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -217,6 +246,8 @@ describe('buildShoppingList', () => {
         key: 'kawa',
         label: 'Kawa',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -235,6 +266,8 @@ describe('buildShoppingList', () => {
         key: 'papier toaletowy',
         label: 'papier toaletowy',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -242,6 +275,8 @@ describe('buildShoppingList', () => {
         key: 'kawa',
         label: 'kawa',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -261,6 +296,8 @@ describe('buildShoppingList', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki'],
         isCustom: false,
       },
@@ -268,6 +305,8 @@ describe('buildShoppingList', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki'],
         isCustom: true,
       },
@@ -275,6 +314,8 @@ describe('buildShoppingList', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki', 'Jajecznica'],
         isCustom: false,
       },
@@ -282,6 +323,8 @@ describe('buildShoppingList', () => {
         key: 'masło',
         label: 'masło',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -289,6 +332,8 @@ describe('buildShoppingList', () => {
         key: 'papier toaletowy',
         label: 'papier toaletowy',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -306,6 +351,8 @@ describe('buildShoppingList', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '1,25 kg',
+        quantities: [{ value: 1250, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki', 'Ciasto'],
         isCustom: false,
       },
@@ -313,6 +360,8 @@ describe('buildShoppingList', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '5 szt.',
+        quantities: [{ value: 5, unit: 'szt' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki', 'Ciasto'],
         isCustom: false,
       },
@@ -330,6 +379,11 @@ describe('buildShoppingList', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '250 ml + 1 szklanka',
+        quantities: [
+          { value: 250, unit: 'ml' },
+          { value: 1, unit: 'szklanka' },
+        ],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki', 'Koktajl'],
         isCustom: false,
       },
@@ -348,6 +402,8 @@ describe('buildShoppingList', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '500 g + bez podanej ilości',
+        quantities: [{ value: 500, unit: 'g' }],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki', 'Sos'],
         isCustom: false,
       },
@@ -355,6 +411,11 @@ describe('buildShoppingList', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '250 ml + 1 szklanka + bez podanej ilości',
+        quantities: [
+          { value: 250, unit: 'ml' },
+          { value: 1, unit: 'szklanka' },
+        ],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki', 'Sos', 'Kawa'],
         isCustom: false,
       },
@@ -375,6 +436,8 @@ describe('buildShoppingList', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '450 g',
+        quantities: [{ value: 450, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Ciasto z kruszonką'],
         isCustom: false,
       },
@@ -382,6 +445,8 @@ describe('buildShoppingList', () => {
         key: 'masło',
         label: 'masło',
         amountText: '100 g + bez podanej ilości',
+        quantities: [{ value: 100, unit: 'g' }],
+        hasUnspecifiedAmount: true,
         dishNames: ['Ciasto z kruszonką'],
         isCustom: false,
       },
@@ -400,6 +465,8 @@ describe('buildShoppingList', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '1,5 l',
+        quantities: [{ value: 1500, unit: 'ml' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki'],
         isCustom: true,
       },
@@ -407,6 +474,8 @@ describe('buildShoppingList', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '2 szt. + bez podanej ilości',
+        quantities: [{ value: 2, unit: 'szt' }],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki'],
         isCustom: true,
       },
@@ -414,6 +483,8 @@ describe('buildShoppingList', () => {
         key: 'kawa',
         label: 'kawa',
         amountText: '250 g',
+        quantities: [{ value: 250, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: [],
         isCustom: true,
       },
@@ -445,6 +516,8 @@ describe('splitByPantry', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '3 szt.',
+        quantities: [{ value: 3, unit: 'szt' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -452,6 +525,8 @@ describe('splitByPantry', () => {
         key: 'masło',
         label: 'masło',
         amountText: '20 g',
+        quantities: [{ value: 20, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -459,6 +534,8 @@ describe('splitByPantry', () => {
         key: 'sól',
         label: 'sól',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -466,13 +543,15 @@ describe('splitByPantry', () => {
         key: 'szczypiorek',
         label: 'szczypiorek',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
     ];
-    const keys = new Set(['jajka', 'sól']);
+    const pantry = ['jajka', 'sól'];
 
-    const result = splitByPantry(items, keys);
+    const result = splitByPantry(items, pantry);
 
     expect(result).toEqual({
       toBuy: [items[1], items[3]],
@@ -480,12 +559,14 @@ describe('splitByPantry', () => {
     });
   });
 
-  it('always keeps custom items in toBuy even when their key is in pantry', () => {
+  it('always keeps custom items in toBuy without subtracting even when matched in pantry', () => {
     const items: ShoppingItem[] = [
       {
         key: 'jajka',
         label: 'jajka',
         amountText: '3 szt.',
+        quantities: [{ value: 3, unit: 'szt' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Jajecznica'],
         isCustom: true,
       },
@@ -493,6 +574,8 @@ describe('splitByPantry', () => {
         key: 'masło',
         label: 'masło',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -500,13 +583,15 @@ describe('splitByPantry', () => {
         key: 'kawa',
         label: 'kawa',
         amountText: '250 g',
+        quantities: [{ value: 250, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: [],
         isCustom: true,
       },
     ];
-    const keys = new Set(['jajka', 'masło', 'kawa']);
+    const pantry = ['jajka 2 szt.', 'masło', 'kawa 100 g'];
 
-    const result = splitByPantry(items, keys);
+    const result = splitByPantry(items, pantry);
 
     expect(result).toEqual({
       toBuy: [items[0], items[2]],
@@ -520,6 +605,8 @@ describe('splitByPantry', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -527,26 +614,28 @@ describe('splitByPantry', () => {
         key: 'masło',
         label: 'masło',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
     ];
     const itemsSnapshot = structuredClone(items);
-    const emptyKeys = new Set<string>();
-    const allKeys = new Set(['jajka', 'masło']);
+    const emptyPantry: string[] = [];
+    const allPantry = ['jajka', 'masło'];
 
-    const withEmptyPantry = splitByPantry(items, emptyKeys);
+    const withEmptyPantry = splitByPantry(items, emptyPantry);
     expect(withEmptyPantry).toEqual({ toBuy: items, atHome: [] });
     expect(withEmptyPantry.toBuy).not.toBe(items);
 
-    expect(splitByPantry(items, allKeys)).toEqual({
+    expect(splitByPantry(items, allPantry)).toEqual({
       toBuy: [],
       atHome: items,
     });
-    expect(splitByPantry([], allKeys)).toEqual({ toBuy: [], atHome: [] });
+    expect(splitByPantry([], allPantry)).toEqual({ toBuy: [], atHome: [] });
 
     expect(items).toEqual(itemsSnapshot);
-    expect(allKeys).toEqual(new Set(['jajka', 'masło']));
+    expect(allPantry).toEqual(['jajka', 'masło']);
   });
 
   it('allows addCustom to add an item that was moved to atHome when comparing against toBuy', () => {
@@ -554,19 +643,286 @@ describe('splitByPantry', () => {
       { id: '1', name: 'Jajecznica', ingredients: ['jajka 3', 'masło'] },
     ];
     const allItems = buildShoppingList(dishes, ['1'], []);
-    const { toBuy } = splitByPantry(allItems, new Set(['jajka']));
+    const { toBuy } = splitByPantry(allItems, ['jajka']);
 
     const added = addCustom([], 'jajka', toBuy);
     expect(added).toEqual({ custom: ['jajka'], added: 1 });
 
     if ('custom' in added) {
       const nextAll = buildShoppingList(dishes, ['1'], added.custom);
-      const nextSplit = splitByPantry(nextAll, new Set(['jajka']));
+      const nextSplit = splitByPantry(nextAll, ['jajka']);
       expect(nextSplit.toBuy.map((item) => item.key)).toEqual([
         'jajka',
         'masło',
       ]);
       expect(nextSplit.atHome).toEqual([]);
+    }
+  });
+
+  it('subtracts pantry once after summing across dishes and puts only difference into toBuy', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Spaghetti', ingredients: ['makaron 500 g'] },
+      { id: '2', name: 'Carbonara', ingredients: ['makaron 300 g'] },
+    ];
+    const pantry = ['makaron 250g'];
+    const bothDishes = buildShoppingList(dishes, ['1', '2']);
+    const bothSnapshot = structuredClone(bothDishes);
+
+    const splitBoth = splitByPantry(bothDishes, pantry);
+    expect(splitBoth).toEqual({
+      toBuy: [
+        {
+          key: 'makaron',
+          label: 'makaron',
+          amountText: '550 g',
+          quantities: [{ value: 550, unit: 'g' }],
+          hasUnspecifiedAmount: false,
+          dishNames: ['Spaghetti', 'Carbonara'],
+          isCustom: false,
+        },
+      ],
+      atHome: [],
+    });
+    expect(bothDishes).toEqual(bothSnapshot);
+    expect(pantry).toEqual(['makaron 250g']);
+
+    const secondOnly = buildShoppingList(dishes, ['2']);
+    expect(splitByPantry(secondOnly, pantry)).toEqual({
+      toBuy: [
+        {
+          key: 'makaron',
+          label: 'makaron',
+          amountText: '50 g',
+          quantities: [{ value: 50, unit: 'g' }],
+          hasUnspecifiedAmount: false,
+          dishNames: ['Carbonara'],
+          isCustom: false,
+        },
+      ],
+      atHome: [],
+    });
+  });
+
+  it('subtracts scaled units (1 kg vs 250 g, 1 l vs 250 ml)', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Ciasto', ingredients: ['mąka 1 kg', 'mleko 1 l'] },
+    ];
+    const items = buildShoppingList(dishes, ['1']);
+
+    expect(splitByPantry(items, ['mąka 250 g', 'mleko 250 ml'])).toEqual({
+      toBuy: [
+        {
+          key: 'mąka',
+          label: 'mąka',
+          amountText: '750 g',
+          quantities: [{ value: 750, unit: 'g' }],
+          hasUnspecifiedAmount: false,
+          dishNames: ['Ciasto'],
+          isCustom: false,
+        },
+        {
+          key: 'mleko',
+          label: 'mleko',
+          amountText: '750 ml',
+          quantities: [{ value: 750, unit: 'ml' }],
+          hasUnspecifiedAmount: false,
+          dishNames: ['Ciasto'],
+          isCustom: false,
+        },
+      ],
+      atHome: [],
+    });
+  });
+
+  it('puts item into atHome with needed dish quantity when pantry has equal or greater amount', () => {
+    const dishes: Dish[] = [
+      {
+        id: '1',
+        name: 'Spaghetti',
+        ingredients: ['makaron 500 g', 'passata 500 ml'],
+      },
+    ];
+    const items = buildShoppingList(dishes, ['1']);
+
+    expect(splitByPantry(items, ['makaron 500 g', 'passata 1 l'])).toEqual({
+      toBuy: [],
+      atHome: items,
+    });
+  });
+
+  it('puts item into atHome when either side lacks quantity, units differ, or multiple units exist', () => {
+    const dishes: Dish[] = [
+      {
+        id: '1',
+        name: 'Obiad',
+        ingredients: [
+          'makaron 500 g',
+          'sól',
+          'mąka 500 g',
+          'mleko 250 ml',
+          'ryż 500 g',
+        ],
+      },
+      {
+        id: '2',
+        name: 'Deser',
+        ingredients: ['mąka', 'mleko 1 szklanka'],
+      },
+    ];
+    const items = buildShoppingList(dishes, ['1', '2']);
+    const pantry = [
+      'makaron 1 opak.',
+      'sól 100 g',
+      'mąka 250 g',
+      'mleko 100 ml',
+      'ryż',
+    ];
+
+    expect(splitByPantry(items, pantry)).toEqual({
+      toBuy: [],
+      atHome: items,
+    });
+  });
+
+  it('avoids zero-like residues on fractions and uses the first entry for duplicate pantry items', () => {
+    const dishes: Dish[] = [
+      {
+        id: '1',
+        name: 'Sos',
+        ingredients: ['oliwa 0,1 łyżki', 'mleko 1/3 szklanki', 'makaron 500 g'],
+      },
+      {
+        id: '2',
+        name: 'Sałatka',
+        ingredients: ['oliwa 0,2 łyżki'],
+      },
+    ];
+    const items = buildShoppingList(dishes, ['1', '2']);
+
+    const split = splitByPantry(items, [
+      'oliwa 0,3 łyżki',
+      'mleko 0,333 szklanki',
+      'makaron 250 g',
+      'makaron 1 kg',
+    ]);
+
+    expect(split.toBuy.map((item) => [item.key, item.amountText])).toEqual([
+      ['makaron', '250 g'],
+    ]);
+    expect(split.atHome.map((item) => item.key)).toEqual(['oliwa', 'mleko']);
+
+    const splitFirstWithoutQty = splitByPantry(items, [
+      'makaron',
+      'makaron 250 g',
+    ]);
+    expect(splitFirstWithoutQty.atHome.map((item) => item.key)).toEqual([
+      'makaron',
+    ]);
+  });
+
+  it('drops bought mark when missing quantity changes and counts only unbought toBuy items', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Spaghetti', ingredients: ['makaron 500 g'] },
+      { id: '2', name: 'Carbonara', ingredients: ['makaron 300 g', 'ser 100 g'] },
+    ];
+    const pantry = ['makaron 250 g'];
+
+    const before = splitByPantry(
+      buildShoppingList(dishes, ['1', '2']),
+      pantry,
+    );
+    expect(countToBuy(before.toBuy, ['makaron'])).toBe(1);
+
+    const after = splitByPantry(buildShoppingList(dishes, ['2']), pantry);
+    const nextBought = keepListed(
+      dropChangedBought(['makaron'], before.toBuy, after.toBuy),
+      after.toBuy,
+    );
+    expect(nextBought).toEqual([]);
+    expect(countToBuy(after.toBuy, nextBought)).toBe(2);
+  });
+
+  it('does not return ingredient to shopping list after moving bought difference to pantry, including fractions and >1 kg rounding', () => {
+    const scenarios: Array<{
+      dishes: Dish[];
+      pantry: string[];
+      expectedPantryAfterMove?: string[];
+    }> = [
+      {
+        dishes: [{ id: '1', name: 'Spaghetti', ingredients: ['makaron 500 g'] }],
+        pantry: ['makaron 250 g'],
+        expectedPantryAfterMove: ['makaron 500 g'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Ciasto', ingredients: ['mleko 2/3 szklanki'] }],
+        pantry: ['mleko 1/3 szklanki'],
+        expectedPantryAfterMove: ['mleko 0,667 szklanki'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Ciasto', ingredients: ['mleko 1 szklanka'] }],
+        pantry: ['mleko 1/3 szklanki'],
+        expectedPantryAfterMove: ['mleko 1 szklanka'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Ciasto', ingredients: ['mleko 1 szklanka'] }],
+        pantry: ['mleko 2/3 szklanki'],
+        expectedPantryAfterMove: ['mleko 1 szklanka'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Ciasto', ingredients: ['mleko 1/3 szklanki'] }],
+        pantry: ['mleko 1/6 szklanki'],
+        expectedPantryAfterMove: ['mleko 0,333 szklanki'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Ciasto', ingredients: ['mleko 2/3 szklanki'] }],
+        pantry: ['mleko 0,333 szklanki'],
+        expectedPantryAfterMove: ['mleko 0,667 szklanki'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Chleb', ingredients: ['mąka 4/3 kg'] }],
+        pantry: ['mąka 500 g'],
+        expectedPantryAfterMove: ['mąka 1,333 kg'],
+      },
+      {
+        dishes: [
+          { id: '1', name: 'Chleb', ingredients: ['mąka 1 kg'] },
+          { id: '2', name: 'Sos', ingredients: ['mąka 0,4 g'] },
+        ],
+        pantry: ['mąka 500 g'],
+        expectedPantryAfterMove: ['mąka 1 kg'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Chleb', ingredients: ['mąka 1,5 kg'] }],
+        pantry: ['mąka 250,6 g'],
+        expectedPantryAfterMove: ['mąka 1,5 kg'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Chleb', ingredients: ['mąka 1500,8 g'] }],
+        pantry: ['mąka 100,4 g'],
+        expectedPantryAfterMove: ['mąka 1,501 kg'],
+      },
+      {
+        dishes: [{ id: '1', name: 'Zupa', ingredients: ['bulion 4/3 l'] }],
+        pantry: ['bulion 500 ml'],
+        expectedPantryAfterMove: ['bulion 1,333 l'],
+      },
+    ];
+
+    for (const { dishes, pantry, expectedPantryAfterMove } of scenarios) {
+      const selectedIds = dishes.map((dish) => dish.id);
+      const items = buildShoppingList(dishes, selectedIds);
+      const before = splitByPantry(items, pantry);
+      expect(before.toBuy).toHaveLength(1);
+      expect(before.atHome).toEqual([]);
+
+      const nextPantry = moveBoughtToPantry(pantry, before.toBuy);
+      if (expectedPantryAfterMove) {
+        expect(nextPantry).toEqual(expectedPantryAfterMove);
+      }
+
+      const after = splitByPantry(items, nextPantry);
+      expect(after.toBuy).toEqual([]);
+      expect(after.atHome).toEqual(items);
     }
   });
 });
@@ -575,7 +931,15 @@ describe('addCustom', () => {
   it('adds single and comma-separated items (including decimal commas) without mutating inputs', () => {
     const initialCustom = ['kawa'];
     const items: ShoppingItem[] = [
-      { key: 'kawa', label: 'kawa', amountText: '', dishNames: [], isCustom: true },
+      {
+        key: 'kawa',
+        label: 'kawa',
+        amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
+        dishNames: [],
+        isCustom: true,
+      },
     ];
 
     const result = addCustom(
@@ -614,6 +978,8 @@ describe('addCustom', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '250 ml',
+        quantities: [{ value: 250, unit: 'ml' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki'],
         isCustom: false,
       },
@@ -621,6 +987,8 @@ describe('addCustom', () => {
         key: 'kawa',
         label: 'kawa',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -644,6 +1012,8 @@ describe('addCustom', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki'],
         isCustom: false,
       },
@@ -651,6 +1021,8 @@ describe('addCustom', () => {
         key: 'śmietana',
         label: 'śmietana',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -667,6 +1039,8 @@ describe('addCustom', () => {
         key: 'mąka 2',
         label: 'mąka 2',
         amountText: '500 g',
+        quantities: [{ value: 500, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Chleb'],
         isCustom: false,
       },
@@ -793,6 +1167,8 @@ describe('keepListed', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '3 szt.',
+        quantities: [{ value: 3, unit: 'szt' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -800,6 +1176,8 @@ describe('keepListed', () => {
         key: 'masło',
         label: 'masło',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -807,6 +1185,8 @@ describe('keepListed', () => {
         key: 'kawa',
         label: 'kawa',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: [],
         isCustom: true,
       },
@@ -825,6 +1205,8 @@ describe('keepListed', () => {
         key: 'mąka 2',
         label: 'mąka 2',
         amountText: '500 g',
+        quantities: [{ value: 500, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Chleb'],
         isCustom: false,
       },
@@ -876,6 +1258,8 @@ describe('dropChangedBought', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '500 g',
+        quantities: [{ value: 500, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki'],
         isCustom: false,
       },
@@ -883,6 +1267,8 @@ describe('dropChangedBought', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki'],
         isCustom: false,
       },
@@ -890,6 +1276,8 @@ describe('dropChangedBought', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '5 szt.',
+        quantities: [{ value: 5, unit: 'szt' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki', 'Jajecznica'],
         isCustom: false,
       },
@@ -897,6 +1285,8 @@ describe('dropChangedBought', () => {
         key: 'masło',
         label: 'masło',
         amountText: '100 g',
+        quantities: [{ value: 100, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -906,6 +1296,8 @@ describe('dropChangedBought', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '500 g + bez podanej ilości',
+        quantities: [{ value: 500, unit: 'g' }],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki', 'Sos'],
         isCustom: false,
       },
@@ -913,6 +1305,8 @@ describe('dropChangedBought', () => {
         key: 'mleko',
         label: 'mleko',
         amountText: '250 ml + bez podanej ilości',
+        quantities: [{ value: 250, unit: 'ml' }],
+        hasUnspecifiedAmount: true,
         dishNames: ['Naleśniki', 'Koktajl'],
         isCustom: false,
       },
@@ -920,6 +1314,8 @@ describe('dropChangedBought', () => {
         key: 'jajka',
         label: 'jajka',
         amountText: '2 szt.',
+        quantities: [{ value: 2, unit: 'szt' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki'],
         isCustom: false,
       },
@@ -927,6 +1323,8 @@ describe('dropChangedBought', () => {
         key: 'masło',
         label: 'masło',
         amountText: '100 g',
+        quantities: [{ value: 100, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -943,6 +1341,8 @@ describe('dropChangedBought', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '500 g',
+        quantities: [{ value: 500, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki'],
         isCustom: false,
       },
@@ -950,6 +1350,8 @@ describe('dropChangedBought', () => {
         key: 'masło',
         label: 'masło',
         amountText: '100 g',
+        quantities: [{ value: 100, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
@@ -959,6 +1361,8 @@ describe('dropChangedBought', () => {
         key: 'mąka',
         label: 'mąka',
         amountText: '750 g',
+        quantities: [{ value: 750, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Naleśniki', 'Ciasto'],
         isCustom: false,
       },
@@ -966,6 +1370,8 @@ describe('dropChangedBought', () => {
         key: 'cukier',
         label: 'cukier',
         amountText: '100 g',
+        quantities: [{ value: 100, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: ['Ciasto'],
         isCustom: false,
       },
@@ -982,6 +1388,8 @@ describe('dropChangedBought', () => {
         key: 'kawa',
         label: 'kawa',
         amountText: '250 g',
+        quantities: [{ value: 250, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: [],
         isCustom: true,
       },
@@ -991,6 +1399,8 @@ describe('dropChangedBought', () => {
         key: 'kawa',
         label: 'kawa',
         amountText: '250 g',
+        quantities: [{ value: 250, unit: 'g' }],
+        hasUnspecifiedAmount: false,
         dishNames: [],
         isCustom: true,
       },
@@ -1015,6 +1425,8 @@ describe('countToBuy', () => {
       key: 'jajka',
       label: 'jajka',
       amountText: '3 szt.',
+      quantities: [{ value: 3, unit: 'szt' }],
+      hasUnspecifiedAmount: false,
       dishNames: ['Jajecznica'],
       isCustom: false,
     },
@@ -1022,6 +1434,8 @@ describe('countToBuy', () => {
       key: 'masło',
       label: 'masło',
       amountText: '',
+      quantities: [],
+      hasUnspecifiedAmount: true,
       dishNames: ['Jajecznica'],
       isCustom: false,
     },
@@ -1029,6 +1443,8 @@ describe('countToBuy', () => {
       key: 'kawa',
       label: 'kawa',
       amountText: '250 g',
+      quantities: [{ value: 250, unit: 'g' }],
+      hasUnspecifiedAmount: false,
       dishNames: [],
       isCustom: true,
     },

@@ -1,6 +1,11 @@
 import { parseIngredients, type Dish } from './dish';
-import { parseIngredient } from './quantity';
-import { ingredientKey } from './shoppingList';
+import {
+  addQuantity,
+  formatQuantities,
+  parseIngredient,
+  type Quantity,
+} from './quantity';
+import { ingredientKey, type ShoppingItem } from './shoppingList';
 
 const EMPTY_PANTRY_ERROR = 'Wpisz, co masz w domu.';
 
@@ -53,17 +58,71 @@ export function addToPantry(
   return { pantry: next };
 }
 
-export function addNamesToPantry(pantry: string[], names: string[]): string[] {
-  const next = [...pantry];
-  const existingKeys = pantryKeys(pantry);
+type PantryEntryState = {
+  index: number;
+  name: string;
+  quantity: Quantity | null;
+};
 
-  for (const rawName of names) {
-    const { cleaned, key } = parseIngredientName(rawName);
-    if (key.length === 0 || existingKeys.has(key)) {
+export function moveBoughtToPantry(
+  pantry: string[],
+  items: ShoppingItem[],
+): string[] {
+  const next = [...pantry];
+  const entriesByKey = new Map<string, PantryEntryState>();
+
+  for (let index = 0; index < pantry.length; index += 1) {
+    const parsed = parseIngredient(pantry[index]);
+    const key = parsed.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pl');
+    if (key.length === 0 || entriesByKey.has(key)) {
       continue;
     }
-    existingKeys.add(key);
-    next.push(cleaned);
+    entriesByKey.set(key, {
+      index,
+      name: parsed.name,
+      quantity: parsed.quantity ? { ...parsed.quantity } : null,
+    });
+  }
+
+  for (const item of items) {
+    const cleanedLabel = item.label.trim().replace(/\s+/g, ' ');
+    const key = item.key.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pl');
+    if (key.length === 0) {
+      continue;
+    }
+
+    const existing = entriesByKey.get(key);
+    if (!existing) {
+      if (cleanedLabel.length === 0) {
+        continue;
+      }
+      entriesByKey.set(key, {
+        index: next.length,
+        name: cleanedLabel,
+        quantity: null,
+      });
+      next.push(cleanedLabel);
+      continue;
+    }
+
+    if (existing.quantity === null) {
+      continue;
+    }
+
+    let updatedQuantity = existing.quantity;
+    let changed = false;
+    for (const boughtQuantity of item.quantities) {
+      const summed = addQuantity(updatedQuantity, boughtQuantity);
+      if (summed !== null) {
+        updatedQuantity = summed;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      existing.quantity = updatedQuantity;
+      next[existing.index] = `${existing.name} ${formatQuantities([updatedQuantity])}`;
+    }
   }
 
   return next;

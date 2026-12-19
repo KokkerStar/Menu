@@ -1,10 +1,18 @@
 import { parseIngredients, type Dish } from './dish';
-import { formatQuantities, parseIngredient, type Quantity } from './quantity';
+import {
+  formatQuantities,
+  parseIngredient,
+  subtractQuantity,
+  sumQuantities,
+  type Quantity,
+} from './quantity';
 
 export type ShoppingItem = {
   key: string;
   label: string;
   amountText: string;
+  quantities: Quantity[];
+  hasUnspecifiedAmount: boolean;
   dishNames: string[];
   isCustom: boolean;
 };
@@ -107,7 +115,8 @@ export function buildShoppingList(
   }
 
   return Array.from(itemsByKey.values(), (entry) => {
-    const formatted = formatQuantities(entry.quantities);
+    const quantities = sumQuantities(entry.quantities);
+    const formatted = formatQuantities(quantities);
     const amountText =
       formatted.length > 0 && entry.hasUnspecifiedAmount
         ? `${formatted}${UNSPECIFIED_AMOUNT_SUFFIX}`
@@ -117,6 +126,8 @@ export function buildShoppingList(
       key: entry.key,
       label: entry.label,
       amountText,
+      quantities,
+      hasUnspecifiedAmount: entry.hasUnspecifiedAmount,
       dishNames: entry.dishNames,
       isCustom: entry.isCustom,
     };
@@ -125,17 +136,49 @@ export function buildShoppingList(
 
 export function splitByPantry(
   items: ShoppingItem[],
-  keys: Set<string>,
+  pantry: string[],
 ): { toBuy: ShoppingItem[]; atHome: ShoppingItem[] } {
+  const pantryByKey = new Map<string, Quantity | null>();
+  for (const entry of pantry) {
+    const parsed = parseIngredient(entry);
+    const key = normalizeKey(parsed.name);
+    if (key.length > 0 && !pantryByKey.has(key)) {
+      pantryByKey.set(key, parsed.quantity);
+    }
+  }
+
   const toBuy: ShoppingItem[] = [];
   const atHome: ShoppingItem[] = [];
 
   for (const item of items) {
-    if (!item.isCustom && keys.has(item.key)) {
-      atHome.push(item);
-    } else {
+    if (item.isCustom || !pantryByKey.has(item.key)) {
       toBuy.push(item);
+      continue;
     }
+
+    const available = pantryByKey.get(item.key) ?? null;
+    if (available === null || item.hasUnspecifiedAmount) {
+      atHome.push(item);
+      continue;
+    }
+
+    const neededQuantities = sumQuantities(item.quantities);
+    if (neededQuantities.length !== 1) {
+      atHome.push(item);
+      continue;
+    }
+
+    const remaining = subtractQuantity(neededQuantities[0], available);
+    if (remaining === null) {
+      atHome.push(item);
+      continue;
+    }
+
+    toBuy.push({
+      ...item,
+      quantities: [remaining],
+      amountText: formatQuantities([remaining]),
+    });
   }
 
   return { toBuy, atHome };

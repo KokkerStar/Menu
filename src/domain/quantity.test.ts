@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatQuantities, parseIngredient, type Quantity } from './quantity';
+import {
+  addQuantity,
+  compareQuantities,
+  formatQuantities,
+  parseIngredient,
+  subtractQuantity,
+  sumQuantities,
+  type Quantity,
+} from './quantity';
 
 describe('parseIngredient', () => {
   it('parses quantities at the end with and without space before unit', () => {
@@ -304,5 +312,188 @@ describe('formatQuantities', () => {
         { value: 1000 / 3, unit: 'g' },
       ]),
     ).toBe('1 kg');
+  });
+});
+
+describe('sumQuantities', () => {
+  it('sums quantities by unit preserving order of first appearance and skips invalid values', () => {
+    const input: Quantity[] = [
+      { value: 250, unit: 'ml' },
+      { value: 1, unit: 'szklanka' },
+      { value: 0, unit: 'g' },
+      { value: -10, unit: 'ml' },
+      { value: Number.NaN, unit: 'szt' },
+      { value: 500, unit: 'ml' },
+      { value: 0.5, unit: 'szklanka' },
+    ];
+    const snapshot = structuredClone(input);
+
+    expect(sumQuantities(input)).toEqual([
+      { value: 750, unit: 'ml' },
+      { value: 1.5, unit: 'szklanka' },
+    ]);
+    expect(input).toEqual(snapshot);
+  });
+
+  it('cleans floating-point noise when summing fractions', () => {
+    expect(
+      sumQuantities([
+        { value: 0.1, unit: 'lyzka' },
+        { value: 0.2, unit: 'lyzka' },
+      ]),
+    ).toEqual([{ value: 0.3, unit: 'lyzka' }]);
+    expect(
+      sumQuantities([
+        { value: 1 / 3, unit: 'szklanka' },
+        { value: 1 / 3, unit: 'szklanka' },
+        { value: 1 / 3, unit: 'szklanka' },
+      ]),
+    ).toEqual([{ value: 1, unit: 'szklanka' }]);
+  });
+});
+
+describe('compareQuantities', () => {
+  it('compares quantities in the same unit and returns null for different units or invalid values', () => {
+    expect(
+      compareQuantities({ value: 250, unit: 'g' }, { value: 500, unit: 'g' }),
+    ).toBe(-1);
+    expect(
+      compareQuantities({ value: 500, unit: 'g' }, { value: 500, unit: 'g' }),
+    ).toBe(0);
+    expect(
+      compareQuantities({ value: 750, unit: 'g' }, { value: 500, unit: 'g' }),
+    ).toBe(1);
+    expect(
+      compareQuantities({ value: 500, unit: 'g' }, { value: 1, unit: 'opak' }),
+    ).toBeNull();
+    expect(
+      compareQuantities({ value: 0, unit: 'g' }, { value: 100, unit: 'g' }),
+    ).toBeNull();
+  });
+
+  it('treats values equal after rounding to 3 decimal places as equal', () => {
+    expect(
+      compareQuantities(
+        { value: 0.1 + 0.2, unit: 'lyzka' },
+        { value: 0.3, unit: 'lyzka' },
+      ),
+    ).toBe(0);
+    expect(
+      compareQuantities(
+        { value: 1 / 3, unit: 'szklanka' },
+        { value: 0.333, unit: 'szklanka' },
+      ),
+    ).toBe(0);
+    expect(
+      compareQuantities(
+        { value: 2 / 3, unit: 'szklanka' },
+        { value: 0.667, unit: 'szklanka' },
+      ),
+    ).toBe(0);
+  });
+
+  it('matches formatQuantities rounding precision for masses >= 1 kg and volumes >= 1 l', () => {
+    expect(
+      compareQuantities(
+        { value: 4000 / 3, unit: 'g' },
+        { value: 1333, unit: 'g' },
+      ),
+    ).toBe(0);
+    expect(
+      compareQuantities(
+        { value: 1000.4, unit: 'g' },
+        { value: 1000, unit: 'g' },
+      ),
+    ).toBe(0);
+    expect(
+      compareQuantities(
+        { value: 1000.6, unit: 'g' },
+        { value: 1000, unit: 'g' },
+      ),
+    ).toBe(1);
+    expect(
+      compareQuantities(
+        { value: 1001, unit: 'g' },
+        { value: 1000, unit: 'g' },
+      ),
+    ).toBe(1);
+    expect(
+      compareQuantities(
+        { value: 4000 / 3, unit: 'ml' },
+        { value: 1333, unit: 'ml' },
+      ),
+    ).toBe(0);
+  });
+});
+
+describe('subtractQuantity', () => {
+  it('returns remaining quantity when needed exceeds available in the same unit', () => {
+    const needed: Quantity = { value: 1000, unit: 'g' };
+    const available: Quantity = { value: 250, unit: 'g' };
+
+    expect(subtractQuantity(needed, available)).toEqual({
+      value: 750,
+      unit: 'g',
+    });
+    expect(needed).toEqual({ value: 1000, unit: 'g' });
+    expect(available).toEqual({ value: 250, unit: 'g' });
+  });
+
+  it('returns null when available covers needed or units differ', () => {
+    expect(
+      subtractQuantity({ value: 500, unit: 'g' }, { value: 500, unit: 'g' }),
+    ).toBeNull();
+    expect(
+      subtractQuantity({ value: 500, unit: 'g' }, { value: 750, unit: 'g' }),
+    ).toBeNull();
+    expect(
+      subtractQuantity({ value: 500, unit: 'g' }, { value: 1, unit: 'opak' }),
+    ).toBeNull();
+  });
+
+  it('does not leave zero-like fractional residues and keeps exact difference for round-trip additions', () => {
+    expect(
+      subtractQuantity(
+        { value: 0.1 + 0.2, unit: 'lyzka' },
+        { value: 0.3, unit: 'lyzka' },
+      ),
+    ).toBeNull();
+    expect(
+      subtractQuantity(
+        { value: 1 / 3, unit: 'szklanka' },
+        { value: 0.333, unit: 'szklanka' },
+      ),
+    ).toBeNull();
+
+    const diff = subtractQuantity(
+      { value: 2 / 3, unit: 'szklanka' },
+      { value: 1 / 3, unit: 'szklanka' },
+    );
+    expect(diff).not.toBeNull();
+    if (diff) {
+      expect(formatQuantities([diff])).toBe('0,333 szklanki');
+      const total = addQuantity({ value: 1 / 3, unit: 'szklanka' }, diff);
+      expect(total).not.toBeNull();
+      if (total) {
+        expect(formatQuantities([total])).toBe('0,667 szklanki');
+      }
+    }
+  });
+});
+
+describe('addQuantity', () => {
+  it('adds quantities in the same unit without mutating inputs and returns null on unit mismatch', () => {
+    const base: Quantity = { value: 250, unit: 'g' };
+    const added: Quantity = { value: 750, unit: 'g' };
+
+    expect(addQuantity(base, added)).toEqual({ value: 1000, unit: 'g' });
+    expect(base).toEqual({ value: 250, unit: 'g' });
+    expect(added).toEqual({ value: 750, unit: 'g' });
+    expect(
+      addQuantity({ value: 250, unit: 'g' }, { value: 1, unit: 'opak' }),
+    ).toBeNull();
+    expect(
+      addQuantity({ value: 0.1, unit: 'lyzka' }, { value: 0.2, unit: 'lyzka' }),
+    ).toEqual({ value: 0.3, unit: 'lyzka' });
   });
 });

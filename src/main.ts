@@ -5,11 +5,11 @@ import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish, type Dish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import {
-  addNamesToPantry,
   addToPantry,
   canCook,
   knownIngredientNames,
   missingIngredients,
+  moveBoughtToPantry,
   pantryItemsForDish,
   pantryKeys,
   removeFromPantry,
@@ -149,7 +149,7 @@ if (app) {
   ) =>
     splitByPantry(
       buildShoppingList(targetDishes, targetSelectedIds, targetCustom),
-      pantryKeys(targetPantry),
+      targetPantry,
     );
 
   const initialSplit = getSplitShoppingList(
@@ -528,10 +528,7 @@ if (app) {
             return;
           }
 
-          const nextPantry = addNamesToPantry(
-            pantry,
-            boughtItems.map((item) => item.label),
-          );
+          const nextPantry = moveBoughtToPantry(pantry, boughtItems);
           let nextCustom = customItems;
           for (const item of boughtItems) {
             nextCustom = removeCustom(nextCustom, item.key);
