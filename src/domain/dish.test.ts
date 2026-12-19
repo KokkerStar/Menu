@@ -80,6 +80,36 @@ describe('parseIngredients', () => {
       'pomidory krojone',
     ]);
   });
+
+  it('keeps commas directly between digits as part of decimal numbers', () => {
+    expect(parseIngredients('mleko 0,5 l, jajka 3')).toEqual([
+      'mleko 0,5 l',
+      'jajka 3',
+    ]);
+    expect(parseIngredients('mąka 0,75 kg, cukier 1,5 łyżki, sól')).toEqual([
+      'mąka 0,75 kg',
+      'cukier 1,5 łyżki',
+      'sól',
+    ]);
+  });
+
+  it('still splits on commas when not directly between digits', () => {
+    expect(parseIngredients('jajka 3, mleko 0,5 l')).toEqual([
+      'jajka 3',
+      'mleko 0,5 l',
+    ]);
+    expect(parseIngredients('jajka 3,mleko 0,5 l')).toEqual([
+      'jajka 3',
+      'mleko 0,5 l',
+    ]);
+    expect(parseIngredients('mleko 0, 5 l')).toEqual(['mleko 0', '5 l']);
+    expect(parseIngredients(',5, 3,')).toEqual(['5', '3']);
+  });
+
+  it('round-trips ingredients with decimal commas through ingredientsToText', () => {
+    const ingredients = ['mleko 0,5 l', 'mąka 0,75 kg', 'jajka 3'];
+    expect(parseIngredients(ingredientsToText(ingredients))).toEqual(ingredients);
+  });
 });
 
 describe('createDish', () => {

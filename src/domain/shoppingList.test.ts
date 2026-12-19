@@ -19,6 +19,15 @@ describe('ingredientKey', () => {
     expect(ingredientKey('Żurek  Łagodny')).toBe('żurek łagodny');
     expect(ingredientKey('   ')).toBe('');
   });
+
+  it('computes key from ingredient name without quantity', () => {
+    expect(ingredientKey('mąka 500 g')).toBe('mąka');
+    expect(ingredientKey('500 g mąka')).toBe('mąka');
+    expect(ingredientKey('Mąka')).toBe('mąka');
+    expect(ingredientKey('mąka typ 500 1 kg')).toBe('mąka typ 500');
+    expect(ingredientKey('mąka typ 500')).toBe('mąka typ 500');
+    expect(ingredientKey('500 g')).toBe('500 g');
+  });
 });
 
 describe('buildShoppingList', () => {
@@ -53,36 +62,42 @@ describe('buildShoppingList', () => {
       {
         key: 'jajka',
         label: 'jajka',
+        amountText: '',
         dishNames: ['Jajecznica na maśle', 'Naleśniki z serem'],
         isCustom: false,
       },
       {
         key: 'masło',
         label: 'masło',
+        amountText: '',
         dishNames: ['Jajecznica na maśle'],
         isCustom: false,
       },
       {
         key: 'szczypiorek',
         label: 'szczypiorek',
+        amountText: '',
         dishNames: ['Jajecznica na maśle'],
         isCustom: false,
       },
       {
         key: 'mąka',
         label: 'mąka',
+        amountText: '',
         dishNames: ['Naleśniki z serem'],
         isCustom: false,
       },
       {
         key: 'mleko',
         label: 'mleko',
+        amountText: '',
         dishNames: ['Naleśniki z serem'],
         isCustom: false,
       },
       {
         key: 'twaróg',
         label: 'twaróg',
+        amountText: '',
         dishNames: ['Naleśniki z serem'],
         isCustom: false,
       },
@@ -107,12 +122,14 @@ describe('buildShoppingList', () => {
       {
         key: 'śmietana 18%',
         label: 'Śmietana  18%',
+        amountText: '',
         dishNames: ['Sos', 'Zupa'],
         isCustom: false,
       },
       {
         key: 'oliwa z oliwek',
         label: 'Oliwa z oliwek',
+        amountText: '',
         dishNames: ['Sos', 'Zupa'],
         isCustom: false,
       },
@@ -129,8 +146,20 @@ describe('buildShoppingList', () => {
     ];
 
     expect(buildShoppingList(dishes, ['1'])).toEqual([
-      { key: 'mąka', label: 'Mąka', dishNames: ['Ciasto'], isCustom: false },
-      { key: 'jajka', label: 'jajka', dishNames: ['Ciasto'], isCustom: false },
+      {
+        key: 'mąka',
+        label: 'Mąka',
+        amountText: '',
+        dishNames: ['Ciasto'],
+        isCustom: false,
+      },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '',
+        dishNames: ['Ciasto'],
+        isCustom: false,
+      },
     ]);
   });
 
@@ -141,7 +170,13 @@ describe('buildShoppingList', () => {
     ];
 
     expect(buildShoppingList(dishes, ['1', '2', 'nieznane-id'])).toEqual([
-      { key: 'chleb', label: 'chleb', dishNames: ['Tosty'], isCustom: false },
+      {
+        key: 'chleb',
+        label: 'chleb',
+        amountText: '',
+        dishNames: ['Tosty'],
+        isCustom: false,
+      },
     ]);
     expect(buildShoppingList(dishes, ['1'])).toEqual([]);
   });
@@ -157,24 +192,28 @@ describe('buildShoppingList', () => {
       {
         key: 'jajka',
         label: 'jajka',
+        amountText: '',
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
       {
         key: 'masło',
         label: 'masło',
+        amountText: '',
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
       {
         key: 'papier toaletowy',
         label: 'papier toaletowy',
+        amountText: '',
         dishNames: [],
         isCustom: true,
       },
       {
         key: 'kawa',
         label: 'Kawa',
+        amountText: '',
         dishNames: [],
         isCustom: true,
       },
@@ -192,12 +231,14 @@ describe('buildShoppingList', () => {
       {
         key: 'papier toaletowy',
         label: 'papier toaletowy',
+        amountText: '',
         dishNames: [],
         isCustom: true,
       },
       {
         key: 'kawa',
         label: 'kawa',
+        amountText: '',
         dishNames: [],
         isCustom: true,
       },
@@ -213,23 +254,163 @@ describe('buildShoppingList', () => {
     expect(
       buildShoppingList(dishes, ['1', '2'], ['  MLEKO  ', 'papier toaletowy']),
     ).toEqual([
-      { key: 'mąka', label: 'mąka', dishNames: ['Naleśniki'], isCustom: false },
-      { key: 'mleko', label: 'mleko', dishNames: ['Naleśniki'], isCustom: true },
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '',
+        dishNames: ['Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '',
+        dishNames: ['Naleśniki'],
+        isCustom: true,
+      },
       {
         key: 'jajka',
         label: 'jajka',
+        amountText: '',
         dishNames: ['Naleśniki', 'Jajecznica'],
         isCustom: false,
       },
       {
         key: 'masło',
         label: 'masło',
+        amountText: '',
         dishNames: ['Jajecznica'],
         isCustom: false,
       },
       {
         key: 'papier toaletowy',
         label: 'papier toaletowy',
+        amountText: '',
+        dishNames: [],
+        isCustom: true,
+      },
+    ]);
+  });
+
+  it('sums compatible quantities across selected dishes and uses name without quantity as label', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Naleśniki', ingredients: ['mąka 500 g', 'jajka 2'] },
+      { id: '2', name: 'Ciasto', ingredients: ['mąka 0,75 kg', '3 jajka'] },
+    ];
+
+    expect(buildShoppingList(dishes, ['1', '2'])).toEqual([
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '1,25 kg',
+        dishNames: ['Naleśniki', 'Ciasto'],
+        isCustom: false,
+      },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '5 szt.',
+        dishNames: ['Naleśniki', 'Ciasto'],
+        isCustom: false,
+      },
+    ]);
+  });
+
+  it('joins incompatible units with " + " in order of first appearance', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Naleśniki', ingredients: ['mleko 250 ml'] },
+      { id: '2', name: 'Koktajl', ingredients: ['mleko 1 szklanka'] },
+    ];
+
+    expect(buildShoppingList(dishes, ['1', '2'])).toEqual([
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '250 ml + 1 szklanka',
+        dishNames: ['Naleśniki', 'Koktajl'],
+        isCustom: false,
+      },
+    ]);
+  });
+
+  it('appends " + bez podanej ilości" when only some sources specify quantity', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Naleśniki', ingredients: ['mąka 500 g', 'mleko 250 ml'] },
+      { id: '2', name: 'Sos', ingredients: ['Mąka', 'mleko 1 szklanka'] },
+      { id: '3', name: 'Kawa', ingredients: ['mleko'] },
+    ];
+
+    expect(buildShoppingList(dishes, ['1', '2', '3'])).toEqual([
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '500 g + bez podanej ilości',
+        dishNames: ['Naleśniki', 'Sos'],
+        isCustom: false,
+      },
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '250 ml + 1 szklanka + bez podanej ilości',
+        dishNames: ['Naleśniki', 'Sos', 'Kawa'],
+        isCustom: false,
+      },
+    ]);
+  });
+
+  it('sums repeated ingredients within the same dish while listing the dish once', () => {
+    const dishes: Dish[] = [
+      {
+        id: '1',
+        name: 'Ciasto z kruszonką',
+        ingredients: ['mąka 300 g', 'mąka 150 g', 'masło 100 g', 'masło'],
+      },
+    ];
+
+    expect(buildShoppingList(dishes, ['1'])).toEqual([
+      {
+        key: 'mąka',
+        label: 'mąka',
+        amountText: '450 g',
+        dishNames: ['Ciasto z kruszonką'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '100 g + bez podanej ilości',
+        dishNames: ['Ciasto z kruszonką'],
+        isCustom: false,
+      },
+    ]);
+  });
+
+  it('sums quantities from custom items both standalone and merged with dishes', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Naleśniki', ingredients: ['mleko 500 ml', 'jajka 2'] },
+    ];
+
+    expect(
+      buildShoppingList(dishes, ['1'], ['mleko 1 l', 'jajka', 'kawa 250 g']),
+    ).toEqual([
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '1,5 l',
+        dishNames: ['Naleśniki'],
+        isCustom: true,
+      },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '2 szt. + bez podanej ilości',
+        dishNames: ['Naleśniki'],
+        isCustom: true,
+      },
+      {
+        key: 'kawa',
+        label: 'kawa',
+        amountText: '250 g',
         dishNames: [],
         isCustom: true,
       },
@@ -238,10 +419,10 @@ describe('buildShoppingList', () => {
 
   it('does not mutate input arrays', () => {
     const dishes: Dish[] = [
-      { id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka 3', 'masło'] },
     ];
     const selectedIds = ['1'];
-    const custom = ['kawa'];
+    const custom = ['kawa 250 g'];
     const dishesSnapshot = structuredClone(dishes);
     const selectedSnapshot = [...selectedIds];
     const customSnapshot = [...custom];
@@ -255,16 +436,20 @@ describe('buildShoppingList', () => {
 });
 
 describe('addCustom', () => {
-  it('adds single and comma-separated items without mutating inputs', () => {
+  it('adds single and comma-separated items (including decimal commas) without mutating inputs', () => {
     const initialCustom = ['kawa'];
     const items: ShoppingItem[] = [
-      { key: 'kawa', label: 'kawa', dishNames: [], isCustom: true },
+      { key: 'kawa', label: 'kawa', amountText: '', dishNames: [], isCustom: true },
     ];
 
-    const result = addCustom(initialCustom, 'papier toaletowy, mydło', items);
+    const result = addCustom(
+      initialCustom,
+      'mleko 0,5 l, papier toaletowy',
+      items,
+    );
 
     expect(result).toEqual({
-      custom: ['kawa', 'papier toaletowy', 'mydło'],
+      custom: ['kawa', 'mleko 0,5 l', 'papier toaletowy'],
       added: 2,
     });
     expect(initialCustom).toEqual(['kawa']);
@@ -279,7 +464,7 @@ describe('addCustom', () => {
   });
 
   it('deduplicates repeated entries within the entered text itself', () => {
-    const result = addCustom([], 'kawa, Kawa,  KAWA  , herbata', []);
+    const result = addCustom([], 'kawa, Kawa 250 g,  KAWA  , herbata', []);
 
     expect(result).toEqual({
       custom: ['kawa', 'herbata'],
@@ -289,11 +474,27 @@ describe('addCustom', () => {
 
   it('skips items already present as dish ingredients or custom items and adds only new ones', () => {
     const items: ShoppingItem[] = [
-      { key: 'mleko', label: 'mleko', dishNames: ['Naleśniki'], isCustom: false },
-      { key: 'kawa', label: 'kawa', dishNames: [], isCustom: true },
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '250 ml',
+        dishNames: ['Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'kawa',
+        label: 'kawa',
+        amountText: '',
+        dishNames: [],
+        isCustom: true,
+      },
     ];
 
-    const result = addCustom(['kawa'], 'Mleko, papier toaletowy, KAWA', items);
+    const result = addCustom(
+      ['kawa'],
+      'Mleko 1 l, papier toaletowy, KAWA',
+      items,
+    );
 
     expect(result).toEqual({
       custom: ['kawa', 'papier toaletowy'],
@@ -303,24 +504,73 @@ describe('addCustom', () => {
 
   it('returns error when all entered items are already on the list', () => {
     const items: ShoppingItem[] = [
-      { key: 'mleko', label: 'mleko', dishNames: ['Naleśniki'], isCustom: false },
-      { key: 'śmietana', label: 'śmietana', dishNames: [], isCustom: true },
+      {
+        key: 'mleko',
+        label: 'mleko',
+        amountText: '',
+        dishNames: ['Naleśniki'],
+        isCustom: false,
+      },
+      {
+        key: 'śmietana',
+        label: 'śmietana',
+        amountText: '',
+        dishNames: [],
+        isCustom: true,
+      },
     ];
 
-    expect(addCustom(['śmietana'], 'MLEKO,  Śmietana ', items)).toEqual({
+    expect(addCustom(['śmietana'], 'MLEKO 1 l,  Śmietana ', items)).toEqual({
+      error: 'To już jest na liście.',
+    });
+  });
+
+  it('compares item.key without re-parsing it as a quantity', () => {
+    const items: ShoppingItem[] = [
+      {
+        key: 'mąka 2',
+        label: 'mąka 2',
+        amountText: '500 g',
+        dishNames: ['Chleb'],
+        isCustom: false,
+      },
+    ];
+
+    expect(addCustom([], 'mąka 500 g', items)).toEqual({
+      custom: ['mąka 500 g'],
+      added: 1,
+    });
+    expect(addCustom([], 'mąka 2 1 kg', items)).toEqual({
       error: 'To już jest na liście.',
     });
   });
 });
 
 describe('removeCustom', () => {
-  it('removes matching custom item by normalized key without mutating input', () => {
-    const initial = ['papier toaletowy', '  Śmietana  18% ', 'kawa'];
+  it('removes matching custom item by key without mutating input', () => {
+    const initial = ['papier toaletowy', '  Śmietana  18% ', 'mąka 500 g', 'kawa'];
 
     const removed = removeCustom(initial, 'śmietana 18%');
+    expect(removed).toEqual(['papier toaletowy', 'mąka 500 g', 'kawa']);
+    expect(initial).toEqual([
+      'papier toaletowy',
+      '  Śmietana  18% ',
+      'mąka 500 g',
+      'kawa',
+    ]);
 
-    expect(removed).toEqual(['papier toaletowy', 'kawa']);
-    expect(initial).toEqual(['papier toaletowy', '  Śmietana  18% ', 'kawa']);
+    expect(removeCustom(initial, 'mąka')).toEqual([
+      'papier toaletowy',
+      '  Śmietana  18% ',
+      'kawa',
+    ]);
+  });
+
+  it('does not re-parse the provided key as a quantity', () => {
+    const initial = ['mąka 2 500 g', 'mąka 500 g'];
+
+    expect(removeCustom(initial, 'mąka 2')).toEqual(['mąka 500 g']);
+    expect(removeCustom(initial, 'mąka 500 g')).toEqual(initial);
   });
 
   it('returns a new array unchanged when key is absent', () => {
@@ -403,9 +653,27 @@ describe('toggleBought', () => {
 describe('keepListed', () => {
   it('keeps only keys present in items (including custom items) without duplicates or mutation', () => {
     const items: ShoppingItem[] = [
-      { key: 'jajka', label: 'jajka', dishNames: ['Jajecznica'], isCustom: false },
-      { key: 'masło', label: 'masło', dishNames: ['Jajecznica'], isCustom: false },
-      { key: 'kawa', label: 'kawa', dishNames: [], isCustom: true },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '3 szt.',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'kawa',
+        label: 'kawa',
+        amountText: '',
+        dishNames: [],
+        isCustom: true,
+      },
     ];
     const bought = ['masło', 'mleko', 'kawa', 'jajka', 'masło', 'sól'];
 
@@ -413,6 +681,20 @@ describe('keepListed', () => {
 
     expect(kept).toEqual(['masło', 'kawa', 'jajka']);
     expect(bought).toEqual(['masło', 'mleko', 'kawa', 'jajka', 'masło', 'sól']);
+  });
+
+  it('compares keys directly without re-parsing quantities', () => {
+    const items: ShoppingItem[] = [
+      {
+        key: 'mąka 2',
+        label: 'mąka 2',
+        amountText: '500 g',
+        dishNames: ['Chleb'],
+        isCustom: false,
+      },
+    ];
+
+    expect(keepListed(['mąka 2', 'mąka'], items)).toEqual(['mąka 2']);
   });
 
   it('returns an empty array when items list is empty', () => {

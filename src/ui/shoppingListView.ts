@@ -92,11 +92,23 @@ export function renderShoppingList(
     const content = document.createElement('span');
     content.className = 'shopping-list-item-content';
 
+    const main = document.createElement('span');
+    main.className = 'shopping-list-main';
+
     const ingredient = document.createElement('span');
     ingredient.className = 'shopping-list-ingredient';
     ingredient.textContent = item.label;
 
-    content.append(ingredient);
+    main.append(ingredient);
+
+    if (item.amountText.length > 0) {
+      const amount = document.createElement('span');
+      amount.className = 'shopping-list-amount';
+      amount.textContent = item.amountText;
+      main.append(document.createTextNode(' '), amount);
+    }
+
+    content.append(main);
 
     if (item.dishNames.length > 0) {
       const dishes = document.createElement('span');
