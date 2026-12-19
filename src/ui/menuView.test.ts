@@ -266,4 +266,101 @@ describe('renderMenu', () => {
       'Brakuje: <b>ser</b>',
     );
   });
+
+  it('does not render Ugotowane button or footer wrapper when cooking is omitted', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+    ];
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      { selectedIds: [], onToggle: vi.fn() },
+    );
+
+    expect(container.querySelector('.dish-cooked-button')).toBeNull();
+    expect(container.querySelector('.dish-footer')).toBeNull();
+    expect(container.querySelector('label.dish-select')).not.toBeNull();
+  });
+
+  it('renders Ugotowane button only for dishes where isAvailable returns true and invokes onStart with dish id', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'dish-1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: 'dish-2', name: 'Tosty', ingredients: ['chleb', 'ser'] },
+    ];
+    const onStart = vi.fn<(id: string) => void>();
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      { selectedIds: [], onToggle: vi.fn() },
+      undefined,
+      {
+        isAvailable: (dish) => dish.id === 'dish-1',
+        onStart,
+      },
+    );
+
+    const articles = container.querySelectorAll('article.dish');
+    expect(articles).toHaveLength(2);
+
+    const firstButton = articles[0].querySelector<HTMLButtonElement>(
+      'button.dish-cooked-button',
+    );
+    expect(firstButton).not.toBeNull();
+    expect(firstButton?.type).toBe('button');
+    expect(firstButton?.textContent).toBe('Ugotowane');
+    expect(firstButton?.getAttribute('aria-label')).toBe(
+      'Ugotowane: Jajecznica',
+    );
+    expect(articles[0].querySelector('.dish-footer')).not.toBeNull();
+    expect(
+      articles[0].querySelector('.dish-footer label.dish-select'),
+    ).not.toBeNull();
+
+    expect(articles[1].querySelector('button.dish-cooked-button')).toBeNull();
+    expect(articles[1].querySelector('.dish-footer')).toBeNull();
+    expect(articles[1].querySelector('label.dish-select')).not.toBeNull();
+
+    firstButton!.click();
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onStart).toHaveBeenCalledWith('dish-1');
+  });
+
+  it('renders Ugotowane button even when selection is omitted and handles HTML-like dish names safely', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'xss', name: '<b>Zupa</b>', ingredients: ['bulion'] },
+    ];
+    const onStart = vi.fn<(id: string) => void>();
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        isAvailable: () => true,
+        onStart,
+      },
+    );
+
+    const button = container.querySelector<HTMLButtonElement>(
+      'button.dish-cooked-button',
+    );
+    expect(container.querySelector('b')).toBeNull();
+    expect(button?.textContent).toBe('Ugotowane');
+    expect(button?.getAttribute('aria-label')).toBe('Ugotowane: <b>Zupa</b>');
+
+    button!.click();
+    expect(onStart).toHaveBeenCalledWith('xss');
+  });
 });

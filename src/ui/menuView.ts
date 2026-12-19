@@ -13,6 +13,11 @@ export type MenuSelection = {
   onToggle: (id: string, selected: boolean) => void;
 };
 
+export type MenuCooking = {
+  isAvailable: (dish: Dish) => boolean;
+  onStart: (id: string) => void;
+};
+
 export function renderMenu(
   container: HTMLElement,
   dishes: Dish[],
@@ -20,6 +25,7 @@ export function renderMenu(
   actions?: MenuActions,
   selection?: MenuSelection,
   availability?: (dish: Dish) => string | null,
+  cooking?: MenuCooking,
 ): void {
   if (dishes.length === 0) {
     const empty = document.createElement('p');
@@ -89,8 +95,11 @@ export function renderMenu(
       }
     }
 
+    const showCooked = cooking !== undefined && cooking.isAvailable(dish);
+
+    let selectLabel: HTMLLabelElement | null = null;
     if (selection && selectedSet) {
-      const selectLabel = document.createElement('label');
+      selectLabel = document.createElement('label');
       selectLabel.className = 'dish-select';
 
       const checkbox = document.createElement('input');
@@ -107,6 +116,28 @@ export function renderMenu(
       selectText.textContent = 'Na listę zakupów';
 
       selectLabel.append(checkbox, selectText);
+    }
+
+    if (showCooked) {
+      const footer = document.createElement('div');
+      footer.className = 'dish-footer';
+
+      if (selectLabel) {
+        footer.append(selectLabel);
+      }
+
+      const cookedButton = document.createElement('button');
+      cookedButton.type = 'button';
+      cookedButton.className = 'dish-cooked-button';
+      cookedButton.textContent = 'Ugotowane';
+      cookedButton.setAttribute('aria-label', `Ugotowane: ${dish.name}`);
+      cookedButton.addEventListener('click', () => {
+        cooking.onStart(dish.id);
+      });
+
+      footer.append(cookedButton);
+      article.append(footer);
+    } else if (selectLabel) {
       article.append(selectLabel);
     }
 

@@ -6,6 +6,7 @@ import {
   canCook,
   knownIngredientNames,
   missingIngredients,
+  pantryItemsForDish,
   pantryKeys,
   removeFromPantry,
 } from './pantry';
@@ -318,5 +319,110 @@ describe('canCook', () => {
     expect(
       canCook({ id: '2', name: 'Spacje', ingredients: ['   ', ''] }, keys),
     ).toBe(false);
+  });
+});
+
+describe('pantryItemsForDish', () => {
+  it('matches pantry items regardless of quantities, case, Polish characters, and extra spaces', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Naleśniki',
+      ingredients: [
+        'Mąka 500 g',
+        '2 jajka',
+        'Śmietana  200 ml',
+        '  bulion   warzywny ',
+        'mąka typ 450',
+        'mleko 0,5 l',
+      ],
+    };
+    const pantry = [
+      'śmietana 400 ml',
+      'mąka 1 kg',
+      'Jajka 6 szt.',
+      'Bulion warzywny 1 l',
+      'Mąka typ 450 2 kg',
+      'ryż 1 kg',
+    ];
+
+    expect(pantryItemsForDish(dish, pantry)).toEqual([
+      { key: 'mąka', label: 'mąka 1 kg' },
+      { key: 'jajka', label: 'Jajka 6 szt.' },
+      { key: 'śmietana', label: 'śmietana 400 ml' },
+      { key: 'bulion warzywny', label: 'Bulion warzywny 1 l' },
+      { key: 'mąka typ 450', label: 'Mąka typ 450 2 kg' },
+    ]);
+  });
+
+  it('returns items in dish ingredient order rather than pantry order', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Jajecznica',
+      ingredients: ['jajka 3 szt.', 'masło 20 g', 'szczypiorek', 'sól'],
+    };
+    const pantry = ['sól', 'masło 200 g', 'jajka 10 szt.'];
+
+    expect(pantryItemsForDish(dish, pantry)).toEqual([
+      { key: 'jajka', label: 'jajka 10 szt.' },
+      { key: 'masło', label: 'masło 200 g' },
+      { key: 'sól', label: 'sól' },
+    ]);
+  });
+
+  it('deduplicates repeated dish ingredients and repeated pantry entries', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Ciasto',
+      ingredients: ['mąka 500 g', 'sól', 'Mąka 100 g', 'SÓL'],
+    };
+    const pantry = ['mąka 1 kg', 'mąka 2 kg', 'sól'];
+
+    expect(pantryItemsForDish(dish, pantry)).toEqual([
+      { key: 'mąka', label: 'mąka 1 kg' },
+      { key: 'sól', label: 'sól' },
+    ]);
+  });
+
+  it('returns empty array when there are no matches or inputs are empty/blank', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Tosty',
+      ingredients: ['chleb', 'ser'],
+    };
+
+    expect(pantryItemsForDish(dish, [])).toEqual([]);
+    expect(pantryItemsForDish(dish, ['jajka', 'masło', '   ', ''])).toEqual([]);
+    expect(
+      pantryItemsForDish({ id: '2', name: 'Puste', ingredients: [] }, [
+        'chleb',
+      ]),
+    ).toEqual([]);
+    expect(
+      pantryItemsForDish({ id: '3', name: 'Spacje', ingredients: ['  ', ''] }, [
+        'chleb',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('does not mutate dish or pantry inputs', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Jajecznica',
+      ingredients: ['jajka 3 szt.', 'masło 20 g'],
+    };
+    const pantry = ['masło 200 g', 'jajka 6 szt.'];
+
+    const result = pantryItemsForDish(dish, pantry);
+
+    expect(result).toEqual([
+      { key: 'jajka', label: 'jajka 6 szt.' },
+      { key: 'masło', label: 'masło 200 g' },
+    ]);
+    expect(dish).toEqual({
+      id: '1',
+      name: 'Jajecznica',
+      ingredients: ['jajka 3 szt.', 'masło 20 g'],
+    });
+    expect(pantry).toEqual(['masło 200 g', 'jajka 6 szt.']);
   });
 });

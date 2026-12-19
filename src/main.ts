@@ -9,6 +9,7 @@ import {
   canCook,
   knownIngredientNames,
   missingIngredients,
+  pantryItemsForDish,
   pantryKeys,
   removeFromPantry,
 } from './domain/pantry';
@@ -39,6 +40,7 @@ import {
 import { renderAddDishForm } from './ui/addDishForm';
 import { renderAvailabilityFilter } from './ui/availabilityFilter';
 import { renderBackupPanel } from './ui/backupPanel';
+import { renderCookedPanel } from './ui/cookedPanel';
 import { renderCustomItemForm } from './ui/customItemForm';
 import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
@@ -53,6 +55,7 @@ const EMPTY_AVAILABILITY_MESSAGE =
   'Do żadnego dania nie masz wszystkich składników.';
 const READY_AVAILABILITY_TEXT = 'Masz wszystko';
 const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
+const SAVE_COOKED_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const CLEAR_SHOPPING_CONFIRM_MESSAGE =
@@ -126,6 +129,40 @@ if (app) {
   let onlyCanCook = false;
   let editingId: string | null = null;
   let editDraft: EditDishDraft | null = null;
+  let cookingDishId: string | null = null;
+  let cookedCheckedKeys: string[] = [];
+  let cookedError: string | null = null;
+
+  const closeCookedPanel = () => {
+    cookingDishId = null;
+    cookedCheckedKeys = [];
+    cookedError = null;
+  };
+
+  const findDishArticle = (id: string): HTMLElement | undefined =>
+    Array.from(menuList.querySelectorAll<HTMLElement>('article.dish')).find(
+      (article) => article.dataset.dishId === id,
+    );
+
+  const syncCookedPanelState = () => {
+    if (cookingDishId === null) {
+      return;
+    }
+    const cookingDish = dishes.find((dish) => dish.id === cookingDishId);
+    if (!cookingDish || cookingDish.id === editingId) {
+      closeCookedPanel();
+      return;
+    }
+    const items = pantryItemsForDish(cookingDish, pantry);
+    if (items.length === 0) {
+      closeCookedPanel();
+      return;
+    }
+    const availableKeys = new Set(items.map((item) => item.key));
+    cookedCheckedKeys = cookedCheckedKeys.filter((key) =>
+      availableKeys.has(key),
+    );
+  };
 
   const shoppingSection = document.createElement('section');
   shoppingSection.className = 'shopping-section';
@@ -430,7 +467,135 @@ if (app) {
     updateShoppingList(nextSplit);
   };
 
+  const renderCurrentCookedPanel = (
+    panelContainer: HTMLElement,
+    dish: Dish,
+  ) => {
+    const items = pantryItemsForDish(dish, pantry);
+    renderCookedPanel(panelContainer, {
+      dishName: dish.name,
+      items,
+      checkedKeys: cookedCheckedKeys,
+      errorMessage: cookedError,
+      onToggle: (key, checked) => {
+        if (checked) {
+          if (!cookedCheckedKeys.includes(key)) {
+            cookedCheckedKeys = [...cookedCheckedKeys, key];
+          }
+        } else {
+          cookedCheckedKeys = cookedCheckedKeys.filter((item) => item !== key);
+        }
+
+        if (cookedError !== null) {
+          cookedError = null;
+          renderCurrentCookedPanel(panelContainer, dish);
+          const targetCheckbox = Array.from(
+            panelContainer.querySelectorAll<HTMLInputElement>(
+              '.cooked-panel-checkbox',
+            ),
+          ).find((checkbox) => checkbox.dataset.itemKey === key);
+          targetCheckbox?.focus();
+        }
+      },
+      onSave: () => {
+        if (cookingDishId === null) {
+          return;
+        }
+        const targetDishId = cookingDishId;
+        const targetDish = dishes.find((item) => item.id === targetDishId);
+        if (!targetDish) {
+          closeCookedPanel();
+          updateMenu();
+          return;
+        }
+
+        const beforeSplit = getSplitShoppingList();
+        const currentKeys = new Set(
+          pantryItemsForDish(targetDish, pantry).map((item) => item.key),
+        );
+        let nextPantry = pantry;
+        for (const key of cookedCheckedKeys) {
+          if (currentKeys.has(key)) {
+            nextPantry = removeFromPantry(nextPantry, key);
+          }
+        }
+        const nextSelectedIds = toggleSelected(
+          selectedIds,
+          targetDishId,
+          false,
+        );
+        const nextSplit = getSplitShoppingList(
+          dishes,
+          nextSelectedIds,
+          customItems,
+          nextPantry,
+        );
+        const nextBought = keepListed(
+          dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+          nextSplit.toBuy,
+        );
+
+        const saved = saveAllOrNothing(
+          window.localStorage,
+          [PANTRY_STORAGE_KEY, SHOPPING_STORAGE_KEY],
+          () => {
+            savePantry(window.localStorage, nextPantry);
+            saveShopping(window.localStorage, {
+              dishIds: nextSelectedIds,
+              bought: nextBought,
+              custom: customItems,
+            });
+          },
+        );
+        if (!saved) {
+          cookedError = SAVE_COOKED_ERROR_MESSAGE;
+          renderCurrentCookedPanel(panelContainer, targetDish);
+          panelContainer
+            .querySelector<HTMLButtonElement>('.cooked-panel-save')
+            ?.focus();
+          return;
+        }
+
+        pantry = nextPantry;
+        selectedIds = nextSelectedIds;
+        bought = nextBought;
+        shoppingError = null;
+        shoppingNeedsBoughtSync = false;
+        closeCookedPanel();
+        updatePantry();
+        syncAvailabilityFilter();
+        updateMenu();
+        updateShoppingList(nextSplit);
+
+        const targetArticle = findDishArticle(targetDishId);
+        if (targetArticle) {
+          const cookedButton = targetArticle.querySelector<HTMLButtonElement>(
+            '.dish-cooked-button',
+          );
+          if (cookedButton) {
+            cookedButton.focus();
+          } else {
+            targetArticle
+              .querySelector<HTMLInputElement>('.dish-select-checkbox')
+              ?.focus();
+          }
+        }
+      },
+      onCancel: () => {
+        const targetDishId = cookingDishId;
+        closeCookedPanel();
+        updateMenu();
+        if (targetDishId !== null) {
+          findDishArticle(targetDishId)
+            ?.querySelector<HTMLButtonElement>('.dish-cooked-button')
+            ?.focus();
+        }
+      },
+    });
+  };
+
   const updateMenu = () => {
+    syncCookedPanelState();
     const searchedDishes = filterDishes(dishes, query);
     const keys = pantryKeys(pantry);
     const visibleDishes = onlyCanCook
@@ -442,12 +607,39 @@ if (app) {
         : searchedDishes.length === 0
           ? EMPTY_SEARCH_MESSAGE
           : EMPTY_AVAILABILITY_MESSAGE;
+    const cooking =
+      pantry.length === 0
+        ? undefined
+        : {
+            isAvailable: (dish: Dish) =>
+              dish.id !== editingId &&
+              pantryItemsForDish(dish, pantry).length > 0,
+            onStart: (id: string) => {
+              const dish = dishes.find((item) => item.id === id);
+              if (!dish || id === editingId) {
+                return;
+              }
+              if (pantryItemsForDish(dish, pantry).length === 0) {
+                return;
+              }
+              cookingDishId = id;
+              cookedCheckedKeys = [];
+              cookedError = null;
+              updateMenu();
+              findDishArticle(id)
+                ?.querySelector<HTMLInputElement>('.cooked-panel-checkbox')
+                ?.focus();
+            },
+          };
     renderMenu(
       menuList,
       visibleDishes,
       emptyMessage,
       {
         onEdit: (id) => {
+          if (cookingDishId === id) {
+            closeCookedPanel();
+          }
           editingId = id;
           editDraft = null;
           updateMenu();
@@ -473,6 +665,9 @@ if (app) {
             editingId = null;
             editDraft = null;
           }
+          if (cookingDishId === id) {
+            closeCookedPanel();
+          }
           saveDishes(window.localStorage, dishes);
           saveShopping(window.localStorage, {
             dishIds: selectedIds,
@@ -494,13 +689,12 @@ if (app) {
         },
       },
       createAvailabilityLabel(keys),
+      cooking,
     );
 
     if (editingId !== null) {
       const editingDish = visibleDishes.find((dish) => dish.id === editingId);
-      const editingArticle = Array.from(
-        menuList.querySelectorAll<HTMLElement>('article.dish'),
-      ).find((article) => article.dataset.dishId === editingId);
+      const editingArticle = findDishArticle(editingId);
 
       if (editingDish && editingArticle) {
         editingArticle.classList.add('dish--editing');
@@ -533,6 +727,18 @@ if (app) {
             },
           },
         );
+      }
+    }
+
+    if (cookingDishId !== null) {
+      const cookingDish = visibleDishes.find((dish) => dish.id === cookingDishId);
+      const cookingArticle = findDishArticle(cookingDishId);
+
+      if (cookingDish && cookingArticle && cookingDish.id !== editingId) {
+        const panelContainer = document.createElement('div');
+        panelContainer.className = 'cooked-panel-container';
+        cookingArticle.append(panelContainer);
+        renderCurrentCookedPanel(panelContainer, cookingDish);
       }
     }
   };
@@ -696,6 +902,7 @@ if (app) {
         bought = nextBought;
         editingId = null;
         editDraft = null;
+        closeCookedPanel();
         shoppingError = null;
         shoppingNeedsBoughtSync = false;
         updatePantry();
@@ -747,6 +954,7 @@ if (app) {
       bought = nextBought;
       editingId = null;
       editDraft = null;
+      closeCookedPanel();
       shoppingError = null;
       shoppingNeedsBoughtSync = false;
       updatePantry();
