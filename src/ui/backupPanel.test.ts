@@ -34,7 +34,7 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 describe('renderBackupPanel', () => {
-  it('renders heading, action buttons, hidden json file input, and status region', () => {
+  it('renders heading, description, action buttons, hidden json file input, and status region', () => {
     const container = document.createElement('div');
     renderBackupPanel(container, {
       onExport: vi.fn(),
@@ -42,11 +42,18 @@ describe('renderBackupPanel', () => {
     });
 
     const heading = container.querySelector('h2');
+    const description = container.querySelector<HTMLParagraphElement>(
+      '.backup-description',
+    );
     const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('button[type="button"]'));
     const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
     const status = container.querySelector<HTMLElement>('[role="status"]');
 
     expect(heading?.textContent).toBe('Kopia zapasowa');
+    expect(description?.textContent).toBe(
+      'Kopia obejmuje dania, „Mam w domu” i listę zakupów.',
+    );
+    expect(heading?.nextElementSibling).toBe(description);
     expect(buttons.map((button) => button.textContent)).toEqual([
       'Pobierz kopię',
       'Wczytaj kopię',
