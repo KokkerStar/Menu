@@ -53,11 +53,12 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T18 ✅ | Ugotowane | Po ugotowaniu zaznaczam, co się skończyło, a strona usuwa to z „Mam w domu”. → `docs/tasks/T18-ugotowane.md` |
 | T19 ✅ | Ikona aplikacji | Ikona i manifest: Menu otwiera się z ekranu głównego telefonu jak aplikacja. → `docs/tasks/T19-ikona-aplikacji.md` |
 | T20 ✅ | Bez internetu | Po pierwszym otwarciu strona działa także bez zasięgu. → `docs/tasks/T20-bez-internetu.md` |
-| T21 | Okna dodawania | Formularze dodawania otwierają się w oknach po kliknięciu przycisku. → `docs/tasks/T21-okna-dodawania.md` |
-| T22 | Ustawienia | Zębatka otwiera okno ustawień z kopią zapasową. → `docs/tasks/T22-ustawienia.md` |
-| T23 | Wygląd | Motyw jasny, ciemny lub systemowy i kolor akcentu. → `docs/tasks/T23-wyglad.md` |
+| T21 ✅ | Okna dodawania | Formularze dodawania otwierają się w oknach po kliknięciu przycisku. → `docs/tasks/T21-okna-dodawania.md` |
+| T22 ✅ | Ustawienia | Zębatka otwiera okno ustawień z kopią zapasową. → `docs/tasks/T22-ustawienia.md` |
+| T23 ✅ | Wygląd | Motyw jasny, ciemny lub systemowy i kolor akcentu. → `docs/tasks/T23-wyglad.md` |
+| T24 | Pasek ikon | Główny ekran to sama karta dań, a narzędzia otwierają się z ikon w nagłówku. → `docs/tasks/T24-pasek-ikon.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18) i aplikacja na telefon (T19–T20) działają, teraz porządkujemy wygląd: okna i ustawienia (T21–T23).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20) oraz okna i ustawienia (T21–T23) działają, teraz upraszczamy główny ekran (T24).
 
 ## Przyszły kierunek (NIE w MVP)
 
