@@ -375,18 +375,22 @@ h1 {
   font-weight: 600;
   line-height: 1.3;
   color: var(--text-primary);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .dish-header .dish-name {
+  flex: 1 1 8rem;
+  min-width: 0;
   margin: 0;
 }
 
 .dish-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 .dish-action-button {
