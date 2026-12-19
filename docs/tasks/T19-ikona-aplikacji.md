@@ -12,7 +12,7 @@ Dodaję Menu do ekranu głównego telefonu. Ma własną ikonę i otwiera się be
 2. Ikony PNG z tego samego rysunku, nieprzezroczyste: `public/icon-192.png` (192×192), `public/icon-512.png` (512×512), `public/apple-touch-icon.png` (180×180). Można je wyrenderować przeglądarką zainstalowaną na komputerze. Skrypty pomocnicze i pliki tymczasowe nie zostają w repo.
 3. `public/manifest.webmanifest`:
    - `name` i `short_name`: „Menu”, `lang`: „pl”, `description` jak w `index.html`,
-   - `id`, `start_url` i `scope`: `./` (strona działa w podkatalogu `/Menu/`),
+   - `start_url` i `scope`: `./` (strona działa w podkatalogu `/Menu/`). Bez pola `id`: przeglądarka liczy je względem całego adresu `github.io`, a bez niego identyfikatorem jest `start_url`,
    - `display`: `standalone`, `background_color` i `theme_color`: `#f5f1e8`,
    - `icons`: oba pliki PNG z `purpose` „any” oraz `icon-512.png` z `purpose` „maskable”.
 4. `index.html`: odnośniki do manifestu, `icon.svg` jako ikony karty przeglądarki i `apple-touch-icon.png`. Ścieżki względne, żeby po buildzie działały w podkatalogu.

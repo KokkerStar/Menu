@@ -8,6 +8,15 @@ Strona jest dostępna pod adresem: <https://kokkerstar.github.io/Menu/>
 
 Wszystkie dania są zapisywane wyłącznie lokalnie w przeglądarce (`localStorage`) na danym urządzeniu. Aplikacja nie korzysta z serwera ani logowania, więc dane nie synchronizują się między urządzeniami ani przeglądarkami.
 
+## Menu na telefonie
+
+Stronę można dodać do ekranu głównego, żeby otwierała się z własnej ikony bez paska adresu:
+
+- **Android (Chrome):** menu **⋮** → **„Dodaj do ekranu głównego”**.
+- **iPhone (Safari):** **„Udostępnij”** → **„Do ekranu początkowego”**.
+
+> **Uwaga dla iPhone’a:** aplikacja otwierana z ikony ma **osobne dane** niż strona w Safari. Przed dodaniem ikony pobierz kopię zapasową (**„Pobierz kopię”**), a potem wczytaj ją (**„Wczytaj kopię”**) w aplikacji uruchomionej z ekranu początkowego.
+
 ## Komendy
 
 ```bash
