@@ -1,6 +1,7 @@
 import { type Dish, formatIngredients } from '../domain/dish';
 
 const EMPTY_MENU_MESSAGE = 'Karta jest pusta — dodaj pierwsze danie.';
+const READY_AVAILABILITY_TEXT = 'Masz wszystko';
 
 export type MenuActions = {
   onEdit: (id: string) => void;
@@ -18,6 +19,7 @@ export function renderMenu(
   emptyMessage: string = EMPTY_MENU_MESSAGE,
   actions?: MenuActions,
   selection?: MenuSelection,
+  availability?: (dish: Dish) => string | null,
 ): void {
   if (dishes.length === 0) {
     const empty = document.createElement('p');
@@ -72,6 +74,19 @@ export function renderMenu(
       article.append(header, ingredients);
     } else {
       article.append(name, ingredients);
+    }
+
+    if (availability) {
+      const availabilityText = availability(dish);
+      if (availabilityText !== null && availabilityText.length > 0) {
+        const availabilityEl = document.createElement('p');
+        availabilityEl.className =
+          availabilityText === READY_AVAILABILITY_TEXT
+            ? 'dish-availability dish-availability--ready'
+            : 'dish-availability';
+        availabilityEl.textContent = availabilityText;
+        article.append(availabilityEl);
+      }
     }
 
     if (selection && selectedSet) {
