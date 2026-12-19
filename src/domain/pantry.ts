@@ -53,6 +53,22 @@ export function addToPantry(
   return { pantry: next };
 }
 
+export function addNamesToPantry(pantry: string[], names: string[]): string[] {
+  const next = [...pantry];
+  const existingKeys = pantryKeys(pantry);
+
+  for (const rawName of names) {
+    const { cleaned, key } = parseIngredientName(rawName);
+    if (key.length === 0 || existingKeys.has(key)) {
+      continue;
+    }
+    existingKeys.add(key);
+    next.push(cleaned);
+  }
+
+  return next;
+}
+
 export function removeFromPantry(pantry: string[], key: string): string[] {
   return pantry.filter((entry) => ingredientKey(entry) !== key);
 }

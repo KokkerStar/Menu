@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Dish } from './dish';
 import {
+  addNamesToPantry,
   addToPantry,
   canCook,
   knownIngredientNames,
@@ -58,6 +59,51 @@ describe('addToPantry', () => {
       pantry: ['ryż', 'Mąka 2 kg', 'sól', 'mleko'],
     });
     expect(initial).toEqual(['ryż', 'mąka 500 g', 'sól']);
+  });
+});
+
+describe('addNamesToPantry', () => {
+  it('appends new names as bare names without quantities and leaves existing entries unchanged', () => {
+    const initial = ['jajka 6 szt.', 'mąka 500 g'];
+    const names = ['Jajka', 'masło 200 g', 'MĄKA', 'mleko'];
+
+    const result = addNamesToPantry(initial, names);
+
+    expect(result).toEqual(['jajka 6 szt.', 'mąka 500 g', 'masło', 'mleko']);
+    expect(initial).toEqual(['jajka 6 szt.', 'mąka 500 g']);
+    expect(names).toEqual(['Jajka', 'masło 200 g', 'MĄKA', 'mleko']);
+  });
+
+  it('does not split names containing commas or newlines', () => {
+    const result = addNamesToPantry([], [
+      'mleko 3,2%',
+      'sól, pieprz',
+      'sos słodko, kwaśny',
+    ]);
+
+    expect(result).toEqual([
+      'mleko 3,2%',
+      'sól, pieprz',
+      'sos słodko, kwaśny',
+    ]);
+  });
+
+  it('deduplicates repeated names in Polish locale, normalizes whitespace, and skips blanks', () => {
+    const result = addNamesToPantry(
+      ['Śmietana 18%'],
+      ['  śmietana   18% ', '  Masło  ', 'masło', '', '   ', 'Żurek  łagodny'],
+    );
+
+    expect(result).toEqual(['Śmietana 18%', 'Masło', 'Żurek łagodny']);
+  });
+
+  it('returns a new array without mutating input when nothing is added', () => {
+    const initial = ['jajka'];
+
+    const result = addNamesToPantry(initial, []);
+
+    expect(result).toEqual(['jajka']);
+    expect(result).not.toBe(initial);
   });
 });
 

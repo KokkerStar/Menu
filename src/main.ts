@@ -4,6 +4,7 @@ import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish, type Dish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import {
+  addNamesToPantry,
   addToPantry,
   canCook,
   knownIngredientNames,
@@ -18,12 +19,17 @@ import {
   keepExisting,
   keepListed,
   removeCustom,
+  splitByPantry,
   toggleBought,
   toggleSelected,
   type ShoppingItem,
 } from './domain/shoppingList';
 import { loadDishes, saveDishes } from './storage/dishStorage';
-import { loadPantry, savePantry } from './storage/pantryStorage';
+import {
+  loadPantry,
+  PANTRY_STORAGE_KEY,
+  savePantry,
+} from './storage/pantryStorage';
 import { loadShopping, saveShopping } from './storage/shoppingStorage';
 import { renderAddDishForm } from './ui/addDishForm';
 import { renderAvailabilityFilter } from './ui/availabilityFilter';
@@ -86,8 +92,30 @@ if (app) {
   const initialShopping = loadShopping(window.localStorage);
   let selectedIds = keepExisting(initialShopping.dishIds, dishes);
   let customItems = initialShopping.custom;
-  const initialItems = buildShoppingList(dishes, selectedIds, customItems);
-  let bought = keepListed(initialShopping.bought, initialItems);
+
+  const sameStringList = (a: string[], b: string[]): boolean =>
+    a.length === b.length && a.every((item, index) => item === b[index]);
+
+  const getSplitShoppingList = (
+    targetDishes: Dish[] = dishes,
+    targetSelectedIds: string[] = selectedIds,
+    targetCustom: string[] = customItems,
+    targetPantry: string[] = pantry,
+  ) =>
+    splitByPantry(
+      buildShoppingList(targetDishes, targetSelectedIds, targetCustom),
+      pantryKeys(targetPantry),
+    );
+
+  const initialSplit = getSplitShoppingList(
+    dishes,
+    selectedIds,
+    customItems,
+    pantry,
+  );
+  let bought = keepListed(initialShopping.bought, initialSplit.toBuy);
+  let shoppingNeedsBoughtSync = !sameStringList(initialShopping.bought, bought);
+  let shoppingError: string | null = null;
 
   let query = '';
   let onlyCanCook = false;
@@ -138,6 +166,30 @@ if (app) {
     });
   };
 
+  const syncShoppingAfterPantryChange = (beforeToBuy: ShoppingItem[]) => {
+    const nextSplit = getSplitShoppingList();
+    const nextBought = keepListed(
+      dropChangedBought(bought, beforeToBuy, nextSplit.toBuy),
+      nextSplit.toBuy,
+    );
+    const boughtChanged = !sameStringList(bought, nextBought);
+    bought = nextBought;
+    if (boughtChanged || shoppingNeedsBoughtSync) {
+      try {
+        saveShopping(window.localStorage, {
+          dishIds: selectedIds,
+          bought,
+          custom: customItems,
+        });
+        shoppingNeedsBoughtSync = false;
+      } catch {
+        // Pantry change already saved; keep in-memory shopping state consistent
+      }
+    }
+    shoppingError = null;
+    updateShoppingList(nextSplit);
+  };
+
   const updatePantry = () => {
     renderPantry(pantryListContainer, pantry, {
       onRemove: (key) => {
@@ -147,10 +199,12 @@ if (app) {
         } catch {
           return;
         }
+        const beforeSplit = getSplitShoppingList();
         pantry = nextPantry;
         updatePantry();
         syncAvailabilityFilter();
         updateMenu();
+        syncShoppingAfterPantryChange(beforeSplit.toBuy);
       },
     });
   };
@@ -186,68 +240,189 @@ if (app) {
   };
 
   const updateShoppingList = (
-    items: ShoppingItem[] = buildShoppingList(dishes, selectedIds, customItems),
+    split: { toBuy: ShoppingItem[]; atHome: ShoppingItem[] } = getSplitShoppingList(),
   ) => {
-    renderShoppingList(shoppingListContainer, items, selectedIds.length, bought, {
-      onToggleBought: (key, isBought) => {
-        const currentItems = buildShoppingList(dishes, selectedIds, customItems);
-        bought = keepListed(toggleBought(bought, key, isBought), currentItems);
-        saveShopping(window.localStorage, {
-          dishIds: selectedIds,
-          bought,
-          custom: customItems,
-        });
-        updateShoppingList(currentItems);
-        const targetCheckbox = Array.from(
-          shoppingListContainer.querySelectorAll<HTMLInputElement>(
-            '.shopping-list-checkbox',
-          ),
-        ).find((checkbox) => checkbox.dataset.itemKey === key);
-        targetCheckbox?.focus();
+    renderShoppingList(
+      shoppingListContainer,
+      split.toBuy,
+      selectedIds.length,
+      bought,
+      {
+        onToggleBought: (key, isBought) => {
+          const currentSplit = getSplitShoppingList();
+          const nextBought = keepListed(
+            toggleBought(bought, key, isBought),
+            currentSplit.toBuy,
+          );
+          try {
+            saveShopping(window.localStorage, {
+              dishIds: selectedIds,
+              bought: nextBought,
+              custom: customItems,
+            });
+          } catch {
+            shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
+            updateShoppingList(currentSplit);
+            return;
+          }
+          bought = nextBought;
+          shoppingError = null;
+          shoppingNeedsBoughtSync = false;
+          updateShoppingList(currentSplit);
+          const targetCheckbox = Array.from(
+            shoppingListContainer.querySelectorAll<HTMLInputElement>(
+              '.shopping-list-checkbox',
+            ),
+          ).find((checkbox) => checkbox.dataset.itemKey === key);
+          targetCheckbox?.focus();
+        },
+        onRemoveCustom: (key) => {
+          const beforeSplit = getSplitShoppingList();
+          const nextCustom = removeCustom(customItems, key);
+          const nextSplit = getSplitShoppingList(
+            dishes,
+            selectedIds,
+            nextCustom,
+            pantry,
+          );
+          const nextBought = keepListed(
+            dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+            nextSplit.toBuy,
+          );
+          try {
+            saveShopping(window.localStorage, {
+              dishIds: selectedIds,
+              bought: nextBought,
+              custom: nextCustom,
+            });
+          } catch {
+            shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
+            updateShoppingList(beforeSplit);
+            return;
+          }
+          customItems = nextCustom;
+          bought = nextBought;
+          shoppingError = null;
+          shoppingNeedsBoughtSync = false;
+          updateShoppingList(nextSplit);
+        },
+        onClear: () => {
+          if (!window.confirm(CLEAR_SHOPPING_CONFIRM_MESSAGE)) {
+            return;
+          }
+          try {
+            saveShopping(window.localStorage, {
+              dishIds: [],
+              bought: [],
+              custom: [],
+            });
+          } catch {
+            shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
+            updateShoppingList();
+            return;
+          }
+          selectedIds = [];
+          bought = [];
+          customItems = [];
+          shoppingError = null;
+          shoppingNeedsBoughtSync = false;
+          updateMenu();
+          updateShoppingList({ toBuy: [], atHome: [] });
+        },
+        onMoveBoughtToPantry: () => {
+          const currentSplit = getSplitShoppingList();
+          const boughtSet = new Set(bought);
+          const boughtItems = currentSplit.toBuy.filter((item) =>
+            boughtSet.has(item.key),
+          );
+          if (boughtItems.length === 0) {
+            return;
+          }
+
+          const nextPantry = addNamesToPantry(
+            pantry,
+            boughtItems.map((item) => item.label),
+          );
+          let nextCustom = customItems;
+          for (const item of boughtItems) {
+            nextCustom = removeCustom(nextCustom, item.key);
+          }
+          const nextBought: string[] = [];
+
+          let previousRawPantry: string | null | undefined;
+          try {
+            previousRawPantry = window.localStorage.getItem(PANTRY_STORAGE_KEY);
+          } catch {
+            previousRawPantry = undefined;
+          }
+
+          try {
+            savePantry(window.localStorage, nextPantry);
+          } catch {
+            shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
+            updateShoppingList(currentSplit);
+            return;
+          }
+
+          try {
+            saveShopping(window.localStorage, {
+              dishIds: selectedIds,
+              bought: nextBought,
+              custom: nextCustom,
+            });
+          } catch {
+            try {
+              if (previousRawPantry === null) {
+                window.localStorage.removeItem(PANTRY_STORAGE_KEY);
+              } else if (previousRawPantry !== undefined) {
+                window.localStorage.setItem(
+                  PANTRY_STORAGE_KEY,
+                  previousRawPantry,
+                );
+              } else {
+                savePantry(window.localStorage, pantry);
+              }
+            } catch {
+              // Ignore rollback storage failure
+            }
+            shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
+            updateShoppingList(currentSplit);
+            return;
+          }
+
+          pantry = nextPantry;
+          customItems = nextCustom;
+          bought = nextBought;
+          shoppingError = null;
+          shoppingNeedsBoughtSync = false;
+          updatePantry();
+          syncAvailabilityFilter();
+          updateMenu();
+          updateShoppingList();
+        },
       },
-      onRemoveCustom: (key) => {
-        const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
-        customItems = removeCustom(customItems, key);
-        const nextItems = buildShoppingList(dishes, selectedIds, customItems);
-        bought = keepListed(
-          dropChangedBought(bought, beforeItems, nextItems),
-          nextItems,
-        );
-        saveShopping(window.localStorage, {
-          dishIds: selectedIds,
-          bought,
-          custom: customItems,
-        });
-        updateShoppingList(nextItems);
+      {
+        atHome: split.atHome,
+        errorMessage: shoppingError,
       },
-      onClear: () => {
-        if (!window.confirm(CLEAR_SHOPPING_CONFIRM_MESSAGE)) {
-          return;
-        }
-        selectedIds = [];
-        bought = [];
-        customItems = [];
-        saveShopping(window.localStorage, {
-          dishIds: selectedIds,
-          bought,
-          custom: customItems,
-        });
-        updateMenu();
-        updateShoppingList([]);
-      },
-    });
+    );
   };
 
-  const syncShoppingList = (beforeItems: ShoppingItem[]) => {
+  const syncShoppingList = (beforeToBuy: ShoppingItem[]) => {
     selectedIds = keepExisting(selectedIds, dishes);
-    const items = buildShoppingList(dishes, selectedIds, customItems);
-    bought = keepListed(dropChangedBought(bought, beforeItems, items), items);
+    const nextSplit = getSplitShoppingList();
+    bought = keepListed(
+      dropChangedBought(bought, beforeToBuy, nextSplit.toBuy),
+      nextSplit.toBuy,
+    );
     saveShopping(window.localStorage, {
       dishIds: selectedIds,
       bought,
       custom: customItems,
     });
-    updateShoppingList(items);
+    shoppingError = null;
+    shoppingNeedsBoughtSync = false;
+    updateShoppingList(nextSplit);
   };
 
   const updateMenu = () => {
@@ -281,13 +456,13 @@ if (app) {
           if (!window.confirm(`Usunąć „${dish.name}”?`)) {
             return;
           }
-          const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
+          const beforeSplit = getSplitShoppingList();
           dishes = removeDish(dishes, id);
           selectedIds = keepExisting(selectedIds, dishes);
-          const items = buildShoppingList(dishes, selectedIds, customItems);
+          const nextSplit = getSplitShoppingList();
           bought = keepListed(
-            dropChangedBought(bought, beforeItems, items),
-            items,
+            dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+            nextSplit.toBuy,
           );
           if (editingId === id) {
             editingId = null;
@@ -299,16 +474,18 @@ if (app) {
             bought,
             custom: customItems,
           });
+          shoppingError = null;
+          shoppingNeedsBoughtSync = false;
           updateMenu();
-          updateShoppingList(items);
+          updateShoppingList(nextSplit);
         },
       },
       {
         selectedIds,
         onToggle: (id, selected) => {
-          const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
+          const beforeSplit = getSplitShoppingList();
           selectedIds = toggleSelected(selectedIds, id, selected);
-          syncShoppingList(beforeItems);
+          syncShoppingList(beforeSplit.toBuy);
         },
       },
       createAvailabilityLabel(keys),
@@ -330,13 +507,13 @@ if (app) {
             if ('error' in result) {
               return result.error;
             }
-            const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
+            const beforeSplit = getSplitShoppingList();
             dishes = result;
             editingId = null;
             editDraft = null;
             saveDishes(window.localStorage, dishes);
             updateMenu();
-            syncShoppingList(beforeItems);
+            syncShoppingList(beforeSplit.toBuy);
             return null;
           },
           () => {
@@ -362,20 +539,25 @@ if (app) {
 
   renderRandomPick(randomPickContainer, getVisibleDishes);
   updateMenu();
-  updateShoppingList(initialItems);
+  updateShoppingList(initialSplit);
 
   renderCustomItemForm(customItemFormContainer, (text) => {
-    const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
-    const result = addCustom(customItems, text, beforeItems);
+    const beforeSplit = getSplitShoppingList();
+    const result = addCustom(customItems, text, beforeSplit.toBuy);
     if ('error' in result) {
       return result.error;
     }
 
     const nextCustom = result.custom;
-    const nextItems = buildShoppingList(dishes, selectedIds, nextCustom);
+    const nextSplit = getSplitShoppingList(
+      dishes,
+      selectedIds,
+      nextCustom,
+      pantry,
+    );
     const nextBought = keepListed(
-      dropChangedBought(bought, beforeItems, nextItems),
-      nextItems,
+      dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+      nextSplit.toBuy,
     );
     try {
       saveShopping(window.localStorage, {
@@ -389,7 +571,9 @@ if (app) {
 
     customItems = nextCustom;
     bought = nextBought;
-    updateShoppingList(nextItems);
+    shoppingError = null;
+    shoppingNeedsBoughtSync = false;
+    updateShoppingList(nextSplit);
     return null;
   });
 
@@ -409,10 +593,12 @@ if (app) {
         return SAVE_PANTRY_ERROR_MESSAGE;
       }
 
+      const beforeSplit = getSplitShoppingList();
       pantry = result.pantry;
       updatePantry();
       syncAvailabilityFilter();
       updateMenu();
+      syncShoppingAfterPantryChange(beforeSplit.toBuy);
       return null;
     },
     {
@@ -463,13 +649,13 @@ if (app) {
         return SAVE_BACKUP_ERROR_MESSAGE;
       }
 
-      const beforeItems = buildShoppingList(dishes, selectedIds, customItems);
+      const beforeSplit = getSplitShoppingList();
       dishes = parsed;
       selectedIds = keepExisting(selectedIds, dishes);
-      const items = buildShoppingList(dishes, selectedIds, customItems);
+      const nextSplit = getSplitShoppingList();
       bought = keepListed(
-        dropChangedBought(bought, beforeItems, items),
-        items,
+        dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+        nextSplit.toBuy,
       );
       saveShopping(window.localStorage, {
         dishIds: selectedIds,
@@ -478,8 +664,10 @@ if (app) {
       });
       editingId = null;
       editDraft = null;
+      shoppingError = null;
+      shoppingNeedsBoughtSync = false;
       updateMenu();
-      updateShoppingList(items);
+      updateShoppingList(nextSplit);
       return `Wczytano dania: ${parsed.length}.`;
     },
   });

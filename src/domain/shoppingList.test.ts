@@ -8,6 +8,7 @@ import {
   keepExisting,
   keepListed,
   removeCustom,
+  splitByPantry,
   toggleBought,
   toggleSelected,
   type ShoppingItem,
@@ -433,6 +434,139 @@ describe('buildShoppingList', () => {
     expect(dishes).toEqual(dishesSnapshot);
     expect(selectedIds).toEqual(selectedSnapshot);
     expect(custom).toEqual(customSnapshot);
+  });
+});
+
+describe('splitByPantry', () => {
+  it('splits dish ingredients into toBuy and atHome preserving order', () => {
+    const items: ShoppingItem[] = [
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '3 szt.',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '20 g',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'sól',
+        label: 'sól',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'szczypiorek',
+        label: 'szczypiorek',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+    const keys = new Set(['jajka', 'sól']);
+
+    const result = splitByPantry(items, keys);
+
+    expect(result).toEqual({
+      toBuy: [items[1], items[3]],
+      atHome: [items[0], items[2]],
+    });
+  });
+
+  it('always keeps custom items in toBuy even when their key is in pantry', () => {
+    const items: ShoppingItem[] = [
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '3 szt.',
+        dishNames: ['Jajecznica'],
+        isCustom: true,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'kawa',
+        label: 'kawa',
+        amountText: '250 g',
+        dishNames: [],
+        isCustom: true,
+      },
+    ];
+    const keys = new Set(['jajka', 'masło', 'kawa']);
+
+    const result = splitByPantry(items, keys);
+
+    expect(result).toEqual({
+      toBuy: [items[0], items[2]],
+      atHome: [items[1]],
+    });
+  });
+
+  it('handles empty pantry, all items at home, and empty items without mutating inputs', () => {
+    const items: ShoppingItem[] = [
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+    ];
+    const itemsSnapshot = structuredClone(items);
+    const emptyKeys = new Set<string>();
+    const allKeys = new Set(['jajka', 'masło']);
+
+    const withEmptyPantry = splitByPantry(items, emptyKeys);
+    expect(withEmptyPantry).toEqual({ toBuy: items, atHome: [] });
+    expect(withEmptyPantry.toBuy).not.toBe(items);
+
+    expect(splitByPantry(items, allKeys)).toEqual({
+      toBuy: [],
+      atHome: items,
+    });
+    expect(splitByPantry([], allKeys)).toEqual({ toBuy: [], atHome: [] });
+
+    expect(items).toEqual(itemsSnapshot);
+    expect(allKeys).toEqual(new Set(['jajka', 'masło']));
+  });
+
+  it('allows addCustom to add an item that was moved to atHome when comparing against toBuy', () => {
+    const dishes: Dish[] = [
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka 3', 'masło'] },
+    ];
+    const allItems = buildShoppingList(dishes, ['1'], []);
+    const { toBuy } = splitByPantry(allItems, new Set(['jajka']));
+
+    const added = addCustom([], 'jajka', toBuy);
+    expect(added).toEqual({ custom: ['jajka'], added: 1 });
+
+    if ('custom' in added) {
+      const nextAll = buildShoppingList(dishes, ['1'], added.custom);
+      const nextSplit = splitByPantry(nextAll, new Set(['jajka']));
+      expect(nextSplit.toBuy.map((item) => item.key)).toEqual([
+        'jajka',
+        'masło',
+      ]);
+      expect(nextSplit.atHome).toEqual([]);
+    }
   });
 });
 
