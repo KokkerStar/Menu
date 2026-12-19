@@ -26,6 +26,7 @@ import {
   toggleSelected,
   type ShoppingItem,
 } from './domain/shoppingList';
+import { normalizeTheme, type ThemeSettings } from './domain/theme';
 import { loadDishes, saveDishes, STORAGE_KEY } from './storage/dishStorage';
 import {
   loadPantry,
@@ -38,7 +39,13 @@ import {
   saveShopping,
   SHOPPING_STORAGE_KEY,
 } from './storage/shoppingStorage';
+import { loadTheme, saveTheme } from './storage/themeStorage';
 import { renderAddDishForm } from './ui/addDishForm';
+import {
+  applyTheme,
+  getSystemPrefersDark,
+  watchSystemTheme,
+} from './ui/applyTheme';
 import { renderAvailabilityFilter } from './ui/availabilityFilter';
 import { renderBackupPanel } from './ui/backupPanel';
 import { renderCookedPanel } from './ui/cookedPanel';
@@ -52,6 +59,7 @@ import { renderPantry } from './ui/pantryView';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
 import { renderShoppingList } from './ui/shoppingListView';
+import { renderThemePanel } from './ui/themePanel';
 
 const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
 const EMPTY_AVAILABILITY_MESSAGE =
@@ -62,8 +70,20 @@ const SAVE_COOKED_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądar
 const SAVE_DISH_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
+const SAVE_THEME_ERROR_MESSAGE =
+  'Nie udało się zapisać wyglądu w przeglądarce.';
 const CLEAR_SHOPPING_CONFIRM_MESSAGE =
   'Wyczyścić całą listę zakupów, razem z dopisanymi rzeczami? Dania na karcie zostaną.';
+
+let systemPrefersDark = getSystemPrefersDark(window);
+let themeSettings: ThemeSettings;
+try {
+  themeSettings = loadTheme(window.localStorage);
+} catch {
+  themeSettings = normalizeTheme(undefined);
+}
+let resolvedTheme = applyTheme(themeSettings, systemPrefersDark, document);
+let themeError: string | null = null;
 
 const app = document.querySelector<HTMLDivElement>('#app');
 
@@ -927,11 +947,52 @@ if (app) {
   const settingsDialog = createDialog({
     id: 'settings-dialog',
     title: 'Ustawienia',
-    initialFocus: '.backup-export',
+    initialFocus: 'input[name="theme-mode"]:checked',
   });
 
   const settingsSections = document.createElement('div');
   settingsSections.className = 'settings-sections';
+
+  const themeSection = document.createElement('section');
+  themeSection.className = 'settings-section theme-section';
+  themeSection.setAttribute('aria-label', 'Wygląd');
+
+  const themePanel = renderThemePanel(
+    themeSection,
+    {
+      settings: themeSettings,
+      resolvedMode: resolvedTheme,
+      errorMessage: themeError,
+    },
+    (nextSettings) => {
+      themeSettings = nextSettings;
+      resolvedTheme = applyTheme(themeSettings, systemPrefersDark, document);
+      try {
+        saveTheme(window.localStorage, themeSettings);
+        themeError = null;
+      } catch {
+        themeError = SAVE_THEME_ERROR_MESSAGE;
+      }
+      themePanel.update({
+        settings: themeSettings,
+        resolvedMode: resolvedTheme,
+        errorMessage: themeError,
+      });
+    },
+  );
+
+  watchSystemTheme((prefersDark) => {
+    systemPrefersDark = prefersDark;
+    if (themeSettings.mode !== 'system') {
+      return;
+    }
+    resolvedTheme = applyTheme(themeSettings, systemPrefersDark, document);
+    themePanel.update({
+      settings: themeSettings,
+      resolvedMode: resolvedTheme,
+      errorMessage: themeError,
+    });
+  }, window);
 
   const backupSection = document.createElement('section');
   backupSection.className = 'settings-section backup-section';
@@ -1065,7 +1126,7 @@ if (app) {
     },
   });
 
-  settingsSections.append(backupSection);
+  settingsSections.append(themeSection, backupSection);
   settingsDialog.body.append(settingsSections);
 
   settingsTrigger.addEventListener('click', () => {

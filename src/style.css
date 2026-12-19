@@ -7,6 +7,7 @@
   --border-card: #e3dbcc;
   --border-divider: #ece6d9;
   --text-primary: #1f1d1a;
+  --text-secondary: #4a453f;
   --text-muted: #666058;
   --bg-input: #ffffff;
   --border-input: #d5cbb8;
@@ -15,13 +16,56 @@
   --accent-hover: #423930;
   --text-on-accent: #fffdf9;
   --text-error: #a62b2b;
+  --bg-error-hover: #fdf2f2;
   --ready-text: #1f5132;
   --ready-bg: #ecf5ee;
   --ready-border: #bfd9c6;
+  --shadow-card: rgba(31, 29, 26, 0.06);
+  --shadow-dialog: rgba(31, 29, 26, 0.24);
+  --focus-ring: rgba(92, 82, 71, 0.18);
+  --backdrop-dialog: rgba(31, 29, 26, 0.45);
+  --bought-opacity: 0.88;
+  --at-home-opacity: 0.92;
   font-family: var(--font-sans);
   line-height: 1.5;
   color: var(--text-primary);
   background-color: var(--bg-page);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-page: #17140f;
+  --bg-card: #211d17;
+  --border-card: #3a332a;
+  --border-divider: #302a22;
+  --text-primary: #f1eadf;
+  --text-secondary: #d4c9b8;
+  --text-muted: #b3a897;
+  --bg-input: #2a251e;
+  --border-input: #7d705f;
+  --border-focus: #d9c7a8;
+  --accent: #e0cfb4;
+  --accent-hover: #efe2cd;
+  --text-on-accent: #1a1512;
+  --text-error: #f2a09a;
+  --bg-error-hover: #3a1e1d;
+  --ready-text: #a5dcb4;
+  --ready-bg: #1c3324;
+  --ready-border: #37593f;
+  --shadow-card: rgba(0, 0, 0, 0.35);
+  --shadow-dialog: rgba(0, 0, 0, 0.6);
+  --focus-ring: rgba(217, 199, 168, 0.25);
+  --backdrop-dialog: rgba(0, 0, 0, 0.68);
+  --bought-opacity: 0.75;
+  --at-home-opacity: 0.78;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg-page: #17140f;
+    --text-primary: #f1eadf;
+  }
 }
 
 *,
@@ -49,7 +93,7 @@ body:has(dialog[open]) {
   background-color: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: 0.75rem;
-  box-shadow: 0 8px 24px rgba(31, 29, 26, 0.06);
+  box-shadow: 0 8px 24px var(--shadow-card);
   padding: 1.5rem 1.25rem;
 }
 
@@ -188,7 +232,7 @@ h1 {
 .search-input:focus {
   outline: none;
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(92, 82, 71, 0.18);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .availability-filter-container[hidden] {
@@ -371,7 +415,7 @@ h1 {
 .dish-action-delete:hover {
   color: var(--text-error);
   border-color: var(--text-error);
-  background-color: #fdf2f2;
+  background-color: var(--bg-error-hover);
 }
 
 .dish.dish--editing {
@@ -667,7 +711,7 @@ h1 {
   background-color: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: 0.75rem;
-  box-shadow: 0 8px 24px rgba(31, 29, 26, 0.06);
+  box-shadow: 0 8px 24px var(--shadow-card);
   padding: 1.5rem 1.25rem;
 }
 
@@ -706,7 +750,7 @@ h1 {
 .shopping-list-clear:hover {
   color: var(--text-error);
   border-color: var(--text-error);
-  background-color: #fdf2f2;
+  background-color: var(--bg-error-hover);
 }
 
 .shopping-list-clear:focus-visible {
@@ -793,7 +837,7 @@ h1 {
 .shopping-list-remove:hover {
   color: var(--text-error);
   border-color: var(--text-error);
-  background-color: #fdf2f2;
+  background-color: var(--bg-error-hover);
 }
 
 .shopping-list-remove:focus-visible {
@@ -841,7 +885,7 @@ h1 {
 .shopping-list-amount {
   font-size: 0.925rem;
   font-weight: 400;
-  color: #4a453f;
+  color: var(--text-secondary);
   overflow-wrap: break-word;
 }
 
@@ -854,7 +898,7 @@ h1 {
 }
 
 .shopping-list-item--bought .shopping-list-item-content {
-  opacity: 0.6;
+  opacity: var(--bought-opacity);
 }
 
 .shopping-list-item--bought .shopping-list-ingredient {
@@ -924,7 +968,7 @@ h1 {
 .shopping-list-at-home-item {
   padding: 0.4rem 0;
   border-bottom: 1px solid var(--border-divider);
-  opacity: 0.78;
+  opacity: var(--at-home-opacity);
 }
 
 .shopping-list-at-home-item:last-child {
@@ -1038,7 +1082,7 @@ h1 {
   background-color: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: 0.75rem;
-  box-shadow: 0 8px 24px rgba(31, 29, 26, 0.06);
+  box-shadow: 0 8px 24px var(--shadow-card);
   padding: 1.5rem 1.25rem;
 }
 
@@ -1108,7 +1152,7 @@ h1 {
 .pantry-remove:hover {
   color: var(--text-error);
   border-color: var(--text-error);
-  background-color: #fdf2f2;
+  background-color: var(--bg-error-hover);
 }
 
 .pantry-remove:focus-visible {
@@ -1156,7 +1200,7 @@ h1 {
 .form-textarea:focus {
   outline: none;
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(92, 82, 71, 0.18);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .form-input[aria-invalid='true'] {
@@ -1237,7 +1281,7 @@ h1 {
 }
 
 .app-dialog::backdrop {
-  background-color: rgba(31, 29, 26, 0.45);
+  background-color: var(--backdrop-dialog);
 }
 
 .app-dialog-surface {
@@ -1249,7 +1293,7 @@ h1 {
   background-color: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: 0.75rem;
-  box-shadow: 0 18px 48px rgba(31, 29, 26, 0.24);
+  box-shadow: 0 18px 48px var(--shadow-dialog);
   overflow: hidden;
 }
 
@@ -1317,6 +1361,117 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+}
+
+.theme-section {
+  min-width: 0;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-divider);
+}
+
+.theme-heading {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.theme-fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.theme-fieldset + .theme-fieldset {
+  margin-top: 1rem;
+}
+
+.theme-legend {
+  margin: 0 0 0.45rem;
+  padding: 0;
+  font-size: 0.925rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.theme-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-primary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-option:hover {
+  background-color: var(--bg-page);
+  border-color: var(--border-focus);
+}
+
+.theme-option--selected {
+  font-weight: 600;
+  background-color: var(--bg-page);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.theme-option:has(.theme-radio:focus-visible) {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.theme-radio {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.theme-radio:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.theme-option:has(.theme-radio:focus-visible) .theme-radio:focus-visible {
+  outline: none;
+}
+
+.theme-swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-input);
+  flex-shrink: 0;
+}
+
+.theme-option-label {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.form-error.theme-error {
+  margin: 0.75rem 0 0;
 }
 
 .backup-section {
