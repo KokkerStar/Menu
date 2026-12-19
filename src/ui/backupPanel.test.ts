@@ -41,7 +41,7 @@ describe('renderBackupPanel', () => {
       onImport: vi.fn(() => null),
     });
 
-    const heading = container.querySelector('h2');
+    const heading = container.querySelector('h3');
     const description = container.querySelector<HTMLParagraphElement>(
       '.backup-description',
     );
@@ -49,6 +49,7 @@ describe('renderBackupPanel', () => {
     const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
     const status = container.querySelector<HTMLElement>('[role="status"]');
 
+    expect(container.querySelector('h2')).toBeNull();
     expect(heading?.textContent).toBe('Kopia zapasowa');
     expect(description?.textContent).toBe(
       'Kopia obejmuje dania, „Mam w domu” i listę zakupów.',
@@ -158,5 +159,38 @@ describe('renderBackupPanel', () => {
     expect(status.textContent).toBe('Nie udało się odczytać pliku.');
     expect(valueSetter).toHaveBeenCalledWith('');
     expect(fileInput.value).toBe('');
+  });
+
+  it('clears displayed status message when clearStatus is called', async () => {
+    const container = document.createElement('div');
+    const onImport = vi.fn<(text: string) => string | null>(
+      () => 'Wczytano dania: 3.',
+    );
+
+    const panel = renderBackupPanel(container, {
+      onExport: vi.fn(),
+      onImport,
+    });
+
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const status = container.querySelector<HTMLElement>('[role="status"]')!;
+
+    selectFile(fileInput, createMockFile('{"app":"menu","version":1,"dishes":[]}'));
+    await flushMicrotasks();
+    expect(status.hidden).toBe(false);
+    expect(status.textContent).toBe('Wczytano dania: 3.');
+
+    panel.clearStatus();
+    expect(status.hidden).toBe(true);
+    expect(status.textContent).toBe('');
+
+    selectFile(fileInput, createMockFile(new Error('Read error')));
+    await flushMicrotasks();
+    expect(status.hidden).toBe(false);
+    expect(status.textContent).toBe('Nie udało się odczytać pliku.');
+
+    panel.clearStatus();
+    expect(status.hidden).toBe(true);
+    expect(status.textContent).toBe('');
   });
 });

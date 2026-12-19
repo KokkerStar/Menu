@@ -5,6 +5,10 @@ export type BackupPanelHandlers = {
   onImport: (text: string) => string | null;
 };
 
+export type BackupPanelHandle = {
+  clearStatus: () => void;
+};
+
 function readFileText(file: File): Promise<string> {
   if (typeof file.text === 'function') {
     return file.text();
@@ -29,8 +33,8 @@ function readFileText(file: File): Promise<string> {
 export function renderBackupPanel(
   container: HTMLElement,
   handlers: BackupPanelHandlers,
-): void {
-  const heading = document.createElement('h2');
+): BackupPanelHandle {
+  const heading = document.createElement('h3');
   heading.className = 'backup-heading';
   heading.textContent = 'Kopia zapasowa';
 
@@ -43,7 +47,7 @@ export function renderBackupPanel(
   actions.className = 'backup-actions';
 
   const exportButton = document.createElement('button');
-  exportButton.className = 'backup-button';
+  exportButton.className = 'backup-button backup-export';
   exportButton.type = 'button';
   exportButton.textContent = 'Pobierz kopię';
 
@@ -74,6 +78,10 @@ export function renderBackupPanel(
 
     status.textContent = message;
     status.hidden = false;
+  };
+
+  const clearStatus = (): void => {
+    setStatus(null);
   };
 
   exportButton.addEventListener('click', () => {
@@ -108,4 +116,6 @@ export function renderBackupPanel(
   });
 
   container.replaceChildren(heading, description, actions, status);
+
+  return { clearStatus };
 }
