@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  loadSelectedIds,
-  saveSelectedIds,
+  loadShopping,
+  saveShopping,
   SHOPPING_STORAGE_KEY,
 } from './shoppingStorage';
 
@@ -31,59 +31,117 @@ function createMemoryStorage(): Storage {
 }
 
 describe('shoppingStorage', () => {
-  it('uses menu.shopping.v1 as storage key and returns empty array when absent', () => {
+  it('uses menu.shopping.v1 as storage key and returns empty state when absent', () => {
     const storage = createMemoryStorage();
 
     expect(SHOPPING_STORAGE_KEY).toBe('menu.shopping.v1');
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
   });
 
-  it('saves ids in { dishIds: string[] } format and loads them back', () => {
+  it('saves and loads state in { dishIds, bought } format without duplicates', () => {
     const storage = createMemoryStorage();
 
-    saveSelectedIds(storage, ['dish-1', 'dish-2']);
+    saveShopping(storage, {
+      dishIds: ['dish-1', 'dish-2', 'dish-1'],
+      bought: ['jajka', 'masło', 'jajka'],
+    });
 
     expect(storage.getItem(SHOPPING_STORAGE_KEY)).toBe(
-      JSON.stringify({ dishIds: ['dish-1', 'dish-2'] }),
+      JSON.stringify({
+        dishIds: ['dish-1', 'dish-2'],
+        bought: ['jajka', 'masło'],
+      }),
     );
-    expect(loadSelectedIds(storage)).toEqual(['dish-1', 'dish-2']);
+    expect(loadShopping(storage)).toEqual({
+      dishIds: ['dish-1', 'dish-2'],
+      bought: ['jajka', 'masło'],
+    });
   });
 
-  it('saves and loads an empty selection', () => {
+  it('saves and loads an empty state', () => {
     const storage = createMemoryStorage();
 
-    saveSelectedIds(storage, []);
+    saveShopping(storage, { dishIds: [], bought: [] });
 
-    expect(storage.getItem(SHOPPING_STORAGE_KEY)).toBe(JSON.stringify({ dishIds: [] }));
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(storage.getItem(SHOPPING_STORAGE_KEY)).toBe(
+      JSON.stringify({ dishIds: [], bought: [] }),
+    );
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
   });
 
-  it('returns empty array without throwing when JSON is corrupted', () => {
+  it('loads legacy T09 data without bought field as empty bought', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(
+      SHOPPING_STORAGE_KEY,
+      JSON.stringify({ dishIds: ['dish-1', 'dish-2'] }),
+    );
+
+    expect(loadShopping(storage)).toEqual({
+      dishIds: ['dish-1', 'dish-2'],
+      bought: [],
+    });
+  });
+
+  it('keeps dishIds when only bought is corrupted', () => {
+    const storage = createMemoryStorage();
+
+    storage.setItem(
+      SHOPPING_STORAGE_KEY,
+      JSON.stringify({ dishIds: ['dish-1'], bought: 'jajka' }),
+    );
+    expect(loadShopping(storage)).toEqual({ dishIds: ['dish-1'], bought: [] });
+
+    storage.setItem(
+      SHOPPING_STORAGE_KEY,
+      JSON.stringify({ dishIds: ['dish-1', 'dish-2'], bought: [1, 2] }),
+    );
+    expect(loadShopping(storage)).toEqual({
+      dishIds: ['dish-1', 'dish-2'],
+      bought: [],
+    });
+
+    storage.setItem(
+      SHOPPING_STORAGE_KEY,
+      JSON.stringify({ dishIds: ['dish-1'], bought: null }),
+    );
+    expect(loadShopping(storage)).toEqual({ dishIds: ['dish-1'], bought: [] });
+
+    storage.setItem(
+      SHOPPING_STORAGE_KEY,
+      JSON.stringify({ dishIds: ['dish-1'], bought: ['jajka', null] }),
+    );
+    expect(loadShopping(storage)).toEqual({ dishIds: ['dish-1'], bought: [] });
+  });
+
+  it('returns empty state without throwing when JSON is corrupted', () => {
     const storage = createMemoryStorage();
     storage.setItem(SHOPPING_STORAGE_KEY, '{uszkodzony json');
 
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
   });
 
-  it('returns empty array without throwing when stored JSON has invalid shape', () => {
+  it('returns empty state without throwing when stored JSON has invalid shape', () => {
     const storage = createMemoryStorage();
 
     storage.setItem(SHOPPING_STORAGE_KEY, 'null');
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
 
     storage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify(['dish-1']));
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
 
     storage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify({}));
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
 
     storage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify({ dishIds: 'dish-1' }));
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
 
     storage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify({ dishIds: [1, 2] }));
-    expect(loadSelectedIds(storage)).toEqual([]);
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
 
-    storage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify({ dishIds: ['dish-1', null] }));
-    expect(loadSelectedIds(storage)).toEqual([]);
+    storage.setItem(
+      SHOPPING_STORAGE_KEY,
+      JSON.stringify({ dishIds: ['dish-1', null], bought: ['jajka'] }),
+    );
+    expect(loadShopping(storage)).toEqual({ dishIds: [], bought: [] });
   });
 });

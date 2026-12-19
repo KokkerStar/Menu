@@ -72,3 +72,31 @@ export function keepExisting(selectedIds: string[], dishes: Dish[]): string[] {
 
   return result;
 }
+
+export function toggleBought(
+  bought: string[],
+  key: string,
+  isBought: boolean,
+): string[] {
+  const unique = Array.from(new Set(bought));
+  if (isBought) {
+    return unique.includes(key) ? unique : [...unique, key];
+  }
+
+  return unique.filter((item) => item !== key);
+}
+
+export function keepListed(bought: string[], items: ShoppingItem[]): string[] {
+  const listedKeys = new Set(items.map((item) => item.key));
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const key of bought) {
+    if (listedKeys.has(key) && !seen.has(key)) {
+      seen.add(key);
+      result.push(key);
+    }
+  }
+
+  return result;
+}
