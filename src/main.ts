@@ -1,11 +1,14 @@
 import './style.css';
 import { appTitle } from './domain/appTitle';
 import { backupFileName, createBackup, parseBackup } from './domain/backup';
-import { removeDish, updateDish } from './domain/dish';
+import { removeDish, updateDish, type Dish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import {
   addToPantry,
+  canCook,
   knownIngredientNames,
+  missingIngredients,
+  pantryKeys,
   removeFromPantry,
 } from './domain/pantry';
 import {
@@ -23,6 +26,7 @@ import { loadDishes, saveDishes } from './storage/dishStorage';
 import { loadPantry, savePantry } from './storage/pantryStorage';
 import { loadShopping, saveShopping } from './storage/shoppingStorage';
 import { renderAddDishForm } from './ui/addDishForm';
+import { renderAvailabilityFilter } from './ui/availabilityFilter';
 import { renderBackupPanel } from './ui/backupPanel';
 import { renderCustomItemForm } from './ui/customItemForm';
 import { downloadTextFile } from './ui/downloadTextFile';
@@ -34,6 +38,9 @@ import { renderSearchBar } from './ui/searchBar';
 import { renderShoppingList } from './ui/shoppingListView';
 
 const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
+const EMPTY_AVAILABILITY_MESSAGE =
+  'Do żadnego dania nie masz wszystkich składników.';
+const READY_AVAILABILITY_TEXT = 'Masz wszystko';
 const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać dań w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
@@ -61,8 +68,14 @@ if (app) {
   controls.setAttribute('aria-label', 'Wybór posiłku');
 
   const searchContainer = document.createElement('div');
+  const availabilityFilterContainer = document.createElement('div');
+  availabilityFilterContainer.className = 'availability-filter-container';
   const randomPickContainer = document.createElement('div');
-  controls.append(searchContainer, randomPickContainer);
+  controls.append(
+    searchContainer,
+    availabilityFilterContainer,
+    randomPickContainer,
+  );
 
   const menuList = document.createElement('section');
   menuList.className = 'menu-list';
@@ -77,6 +90,7 @@ if (app) {
   let bought = keepListed(initialShopping.bought, initialItems);
 
   let query = '';
+  let onlyCanCook = false;
   let editingId: string | null = null;
   let editDraft: EditDishDraft | null = null;
 
@@ -104,6 +118,26 @@ if (app) {
 
   pantrySection.append(pantryListContainer, pantryFormContainer);
 
+  const availabilityFilter = renderAvailabilityFilter(
+    availabilityFilterContainer,
+    (checked) => {
+      onlyCanCook = checked;
+      updateMenu();
+    },
+    { visible: pantry.length > 0, checked: onlyCanCook },
+  );
+
+  const syncAvailabilityFilter = () => {
+    const hasPantry = pantry.length > 0;
+    if (!hasPantry) {
+      onlyCanCook = false;
+    }
+    availabilityFilter.update({
+      visible: hasPantry,
+      checked: onlyCanCook,
+    });
+  };
+
   const updatePantry = () => {
     renderPantry(pantryListContainer, pantry, {
       onRemove: (key) => {
@@ -115,11 +149,41 @@ if (app) {
         }
         pantry = nextPantry;
         updatePantry();
+        syncAvailabilityFilter();
+        updateMenu();
       },
     });
   };
 
-  const getVisibleDishes = () => filterDishes(dishes, query);
+  const getVisibleDishes = () => {
+    const searchedDishes = filterDishes(dishes, query);
+    if (!onlyCanCook) {
+      return searchedDishes;
+    }
+    const keys = pantryKeys(pantry);
+    return searchedDishes.filter((dish) => canCook(dish, keys));
+  };
+
+  const createAvailabilityLabel = (
+    keys: Set<string>,
+  ): ((dish: Dish) => string | null) | undefined => {
+    if (pantry.length === 0) {
+      return undefined;
+    }
+
+    return (dish) => {
+      if (canCook(dish, keys)) {
+        return READY_AVAILABILITY_TEXT;
+      }
+
+      const missing = missingIngredients(dish, keys);
+      if (missing.length === 0) {
+        return null;
+      }
+
+      return `Brakuje: ${missing.join(', ')}`;
+    };
+  };
 
   const updateShoppingList = (
     items: ShoppingItem[] = buildShoppingList(dishes, selectedIds, customItems),
@@ -187,8 +251,17 @@ if (app) {
   };
 
   const updateMenu = () => {
-    const visibleDishes = getVisibleDishes();
-    const emptyMessage = dishes.length > 0 ? EMPTY_SEARCH_MESSAGE : undefined;
+    const searchedDishes = filterDishes(dishes, query);
+    const keys = pantryKeys(pantry);
+    const visibleDishes = onlyCanCook
+      ? searchedDishes.filter((dish) => canCook(dish, keys))
+      : searchedDishes;
+    const emptyMessage =
+      dishes.length === 0
+        ? undefined
+        : searchedDishes.length === 0
+          ? EMPTY_SEARCH_MESSAGE
+          : EMPTY_AVAILABILITY_MESSAGE;
     renderMenu(
       menuList,
       visibleDishes,
@@ -238,6 +311,7 @@ if (app) {
           syncShoppingList(beforeItems);
         },
       },
+      createAvailabilityLabel(keys),
     );
 
     if (editingId !== null) {
@@ -337,6 +411,8 @@ if (app) {
 
       pantry = result.pantry;
       updatePantry();
+      syncAvailabilityFilter();
+      updateMenu();
       return null;
     },
     {

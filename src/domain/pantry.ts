@@ -68,14 +68,24 @@ export function pantryKeys(pantry: string[]): Set<string> {
   return keys;
 }
 
+function parseIngredientName(rawIngredient: string): {
+  cleaned: string;
+  key: string;
+} {
+  const { name } = parseIngredient(rawIngredient);
+  const cleaned = name.trim().replace(/\s+/g, ' ');
+  return {
+    cleaned,
+    key: cleaned.toLocaleLowerCase('pl'),
+  };
+}
+
 export function knownIngredientNames(dishes: Dish[]): string[] {
   const byKey = new Map<string, string>();
 
   for (const dish of dishes) {
     for (const rawIngredient of dish.ingredients) {
-      const { name } = parseIngredient(rawIngredient);
-      const cleaned = name.trim().replace(/\s+/g, ' ');
-      const key = cleaned.toLocaleLowerCase('pl');
+      const { cleaned, key } = parseIngredientName(rawIngredient);
       if (key.length === 0) {
         continue;
       }
@@ -86,4 +96,37 @@ export function knownIngredientNames(dishes: Dish[]): string[] {
   }
 
   return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, 'pl'));
+}
+
+export function missingIngredients(dish: Dish, keys: Set<string>): string[] {
+  const missing: string[] = [];
+  const seen = new Set<string>();
+
+  for (const rawIngredient of dish.ingredients) {
+    const { cleaned, key } = parseIngredientName(rawIngredient);
+    if (key.length === 0 || keys.has(key) || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    missing.push(cleaned);
+  }
+
+  return missing;
+}
+
+export function canCook(dish: Dish, keys: Set<string>): boolean {
+  let hasIngredient = false;
+
+  for (const rawIngredient of dish.ingredients) {
+    const { key } = parseIngredientName(rawIngredient);
+    if (key.length === 0) {
+      continue;
+    }
+    hasIngredient = true;
+    if (!keys.has(key)) {
+      return false;
+    }
+  }
+
+  return hasIngredient;
 }

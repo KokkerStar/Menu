@@ -184,4 +184,86 @@ describe('renderMenu', () => {
       container.remove();
     }
   });
+
+  it('does not render p.dish-availability when availability is omitted or returns null', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: '2', name: 'Puste', ingredients: [] },
+    ];
+
+    renderMenu(container, dishes);
+    expect(container.querySelectorAll('p.dish-availability')).toHaveLength(0);
+
+    renderMenu(container, dishes, undefined, undefined, undefined, () => null);
+    expect(container.querySelectorAll('p.dish-availability')).toHaveLength(0);
+  });
+
+  it('renders p.dish-availability directly after p.dish-ingredients with ready modifier for Masz wszystko', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: '2', name: 'Naleśniki', ingredients: ['mąka', 'mleko', 'jajka'] },
+      { id: '3', name: 'Woda', ingredients: [] },
+    ];
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      { selectedIds: [], onToggle: vi.fn() },
+      (dish) => {
+        if (dish.id === '1') {
+          return 'Masz wszystko';
+        }
+        if (dish.id === '2') {
+          return 'Brakuje: mąka, mleko';
+        }
+        return null;
+      },
+    );
+
+    const articles = container.querySelectorAll('article.dish');
+    expect(articles).toHaveLength(3);
+
+    const firstIngredients = articles[0].querySelector('p.dish-ingredients');
+    const firstAvailability = articles[0].querySelector('p.dish-availability');
+    expect(firstAvailability).not.toBeNull();
+    expect(firstIngredients?.nextElementSibling).toBe(firstAvailability);
+    expect(firstAvailability?.textContent).toBe('Masz wszystko');
+    expect(firstAvailability?.classList.contains('dish-availability--ready')).toBe(
+      true,
+    );
+
+    const secondIngredients = articles[1].querySelector('p.dish-ingredients');
+    const secondAvailability = articles[1].querySelector('p.dish-availability');
+    expect(secondAvailability).not.toBeNull();
+    expect(secondIngredients?.nextElementSibling).toBe(secondAvailability);
+    expect(secondAvailability?.textContent).toBe('Brakuje: mąka, mleko');
+    expect(secondAvailability?.classList.contains('dish-availability--ready')).toBe(
+      false,
+    );
+
+    expect(articles[2].querySelector('p.dish-availability')).toBeNull();
+  });
+
+  it('inserts availability text safely without parsing HTML', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [{ id: '1', name: 'Tosty', ingredients: ['ser'] }];
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      undefined,
+      () => 'Brakuje: <b>ser</b>',
+    );
+
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('p.dish-availability')?.textContent).toBe(
+      'Brakuje: <b>ser</b>',
+    );
+  });
 });

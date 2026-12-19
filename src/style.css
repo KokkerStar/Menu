@@ -15,6 +15,9 @@
   --accent-hover: #423930;
   --text-on-accent: #fffdf9;
   --text-error: #a62b2b;
+  --ready-text: #1f5132;
+  --ready-bg: #ecf5ee;
+  --ready-border: #bfd9c6;
   font-family: var(--font-sans);
   line-height: 1.5;
   color: var(--text-primary);
@@ -99,6 +102,44 @@ h1 {
   outline: none;
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px rgba(92, 82, 71, 0.18);
+}
+
+.availability-filter-container[hidden] {
+  display: none;
+}
+
+.availability-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.availability-filter-checkbox {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.availability-filter-checkbox:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.availability-filter-text {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .random-pick {
@@ -317,6 +358,27 @@ h1 {
   line-height: 1.55;
   color: var(--text-muted);
   overflow-wrap: break-word;
+}
+
+.dish-availability {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
+}
+
+.dish-availability--ready {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0.45rem;
+  padding: 0.15rem 0.6rem;
+  font-weight: 600;
+  color: var(--ready-text);
+  background-color: var(--ready-bg);
+  border: 1px solid var(--ready-border);
+  border-radius: 999px;
 }
 
 .dish-select {

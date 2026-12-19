@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Dish } from './dish';
 import {
   addToPantry,
+  canCook,
   knownIngredientNames,
+  missingIngredients,
   pantryKeys,
   removeFromPantry,
 } from './pantry';
@@ -142,5 +144,133 @@ describe('knownIngredientNames', () => {
     expect(
       knownIngredientNames([{ id: '1', name: 'Puste', ingredients: [] }]),
     ).toEqual([]);
+  });
+});
+
+describe('missingIngredients', () => {
+  it('returns missing ingredient names without quantities or duplicates in dish order', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Naleśniki',
+      ingredients: [
+        'Mąka 500 g',
+        'mleko 0,5 l',
+        'jajka 3 szt.',
+        'mąka 100 g',
+        '2 ząbki czosnku',
+        'sól',
+      ],
+    };
+    const keys = pantryKeys(['Jajka 6 szt.', 'sól']);
+
+    expect(missingIngredients(dish, keys)).toEqual([
+      'Mąka',
+      'mleko',
+      'czosnku',
+    ]);
+    expect(dish.ingredients).toEqual([
+      'Mąka 500 g',
+      'mleko 0,5 l',
+      'jajka 3 szt.',
+      'mąka 100 g',
+      '2 ząbki czosnku',
+      'sól',
+    ]);
+    expect(keys).toEqual(new Set(['jajka', 'sól']));
+  });
+
+  it('matches case-insensitively with Polish characters and collapses extra spaces', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Zupa',
+      ingredients: ['Śmietana  200 ml', '  Bulion   warzywny  ', 'ryż 100 g'],
+    };
+    const keys = pantryKeys(['śmietana', 'bulion warzywny']);
+
+    expect(missingIngredients(dish, keys)).toEqual(['ryż']);
+  });
+
+  it('returns empty array when all ingredients are present or dish has no ingredients', () => {
+    const eggs: Dish = {
+      id: '1',
+      name: 'Jajecznica',
+      ingredients: ['jajka', 'masło', 'szczypiorek', 'sól', 'pieprz'],
+    };
+    const emptyDish: Dish = {
+      id: '2',
+      name: 'Puste',
+      ingredients: [],
+    };
+    const blankDish: Dish = {
+      id: '3',
+      name: 'Spacje',
+      ingredients: ['   ', ''],
+    };
+    const keys = pantryKeys([
+      'jajka',
+      'masło',
+      'szczypiorek',
+      'sól',
+      'pieprz',
+      'ryż',
+    ]);
+
+    expect(missingIngredients(eggs, keys)).toEqual([]);
+    expect(missingIngredients(emptyDish, keys)).toEqual([]);
+    expect(missingIngredients(blankDish, keys)).toEqual([]);
+  });
+
+  it('preserves trailing numbers that are part of ingredient name', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Ciasto',
+      ingredients: ['mąka typ 450', 'jajka 2'],
+    };
+
+    expect(missingIngredients(dish, new Set())).toEqual([
+      'mąka typ 450',
+      'jajka',
+    ]);
+    expect(missingIngredients(dish, new Set(['mąka typ 450']))).toEqual([
+      'jajka',
+    ]);
+  });
+});
+
+describe('canCook', () => {
+  it('returns true when dish has at least one ingredient and none are missing', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Jajecznica',
+      ingredients: ['jajka 3 szt.', 'masło 20 g', 'sól'],
+    };
+    const keys = pantryKeys(['Jajka', 'masło', 'sól', 'pieprz']);
+
+    expect(canCook(dish, keys)).toBe(true);
+    expect(dish.ingredients).toEqual(['jajka 3 szt.', 'masło 20 g', 'sól']);
+    expect(keys).toEqual(new Set(['jajka', 'masło', 'sól', 'pieprz']));
+  });
+
+  it('returns false when at least one ingredient is missing', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Naleśniki',
+      ingredients: ['mąka', 'mleko', 'jajka'],
+    };
+    const keys = pantryKeys(['jajka', 'mąka']);
+
+    expect(canCook(dish, keys)).toBe(false);
+    expect(canCook(dish, new Set())).toBe(false);
+  });
+
+  it('returns false when dish has no ingredients or only blank entries', () => {
+    const keys = pantryKeys(['jajka', 'masło']);
+
+    expect(canCook({ id: '1', name: 'Puste', ingredients: [] }, keys)).toBe(
+      false,
+    );
+    expect(
+      canCook({ id: '2', name: 'Spacje', ingredients: ['   ', ''] }, keys),
+    ).toBe(false);
   });
 });
