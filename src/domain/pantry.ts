@@ -5,7 +5,12 @@ import {
   parseIngredient,
   type Quantity,
 } from './quantity';
-import { ingredientKey, type ShoppingItem } from './shoppingList';
+import {
+  buildShoppingList,
+  ingredientKey,
+  splitByPantry,
+  type ShoppingItem,
+} from './shoppingList';
 
 const EMPTY_PANTRY_ERROR = 'Wpisz, co masz w domu.';
 
@@ -132,17 +137,6 @@ export function removeFromPantry(pantry: string[], key: string): string[] {
   return pantry.filter((entry) => ingredientKey(entry) !== key);
 }
 
-export function pantryKeys(pantry: string[]): Set<string> {
-  const keys = new Set<string>();
-  for (const entry of pantry) {
-    const key = ingredientKey(entry);
-    if (key.length > 0) {
-      keys.add(key);
-    }
-  }
-  return keys;
-}
-
 function parseIngredientName(rawIngredient: string): {
   cleaned: string;
   key: string;
@@ -173,37 +167,38 @@ export function knownIngredientNames(dishes: Dish[]): string[] {
   return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, 'pl'));
 }
 
-export function missingIngredients(dish: Dish, keys: Set<string>): string[] {
-  const missing: string[] = [];
-  const seen = new Set<string>();
-
-  for (const rawIngredient of dish.ingredients) {
-    const { cleaned, key } = parseIngredientName(rawIngredient);
-    if (key.length === 0 || keys.has(key) || seen.has(key)) {
-      continue;
+export function missingIngredients(dish: Dish, pantry: string[]): string[] {
+  const pantryKeySet = new Set<string>();
+  for (const entry of pantry) {
+    const key = ingredientKey(entry);
+    if (key.length > 0) {
+      pantryKeySet.add(key);
     }
-    seen.add(key);
-    missing.push(cleaned);
   }
 
-  return missing;
+  const { toBuy } = splitByPantry(
+    buildShoppingList([dish], [dish.id]),
+    pantry,
+  );
+
+  return toBuy.map((item) => {
+    const name = item.label.trim().replace(/\s+/g, ' ');
+    if (pantryKeySet.has(item.key) && item.amountText.length > 0) {
+      return `${name} ${item.amountText}`;
+    }
+    return name;
+  });
 }
 
-export function canCook(dish: Dish, keys: Set<string>): boolean {
-  let hasIngredient = false;
-
-  for (const rawIngredient of dish.ingredients) {
-    const { key } = parseIngredientName(rawIngredient);
-    if (key.length === 0) {
-      continue;
-    }
-    hasIngredient = true;
-    if (!keys.has(key)) {
-      return false;
-    }
+export function canCook(dish: Dish, pantry: string[]): boolean {
+  const hasIngredient = dish.ingredients.some(
+    (rawIngredient) => ingredientKey(rawIngredient).length > 0,
+  );
+  if (!hasIngredient) {
+    return false;
   }
 
-  return hasIngredient;
+  return missingIngredients(dish, pantry).length === 0;
 }
 
 export type PantryDishItem = {

@@ -11,7 +11,6 @@ import {
   missingIngredients,
   moveBoughtToPantry,
   pantryItemsForDish,
-  pantryKeys,
   removeFromPantry,
 } from './domain/pantry';
 import {
@@ -361,23 +360,22 @@ if (app) {
     if (!onlyCanCook) {
       return searchedDishes;
     }
-    const keys = pantryKeys(pantry);
-    return searchedDishes.filter((dish) => canCook(dish, keys));
+    return searchedDishes.filter((dish) => canCook(dish, pantry));
   };
 
   const createAvailabilityLabel = (
-    keys: Set<string>,
+    currentPantry: string[],
   ): ((dish: Dish) => string | null) | undefined => {
-    if (pantry.length === 0) {
+    if (currentPantry.length === 0) {
       return undefined;
     }
 
     return (dish) => {
-      if (canCook(dish, keys)) {
+      if (canCook(dish, currentPantry)) {
         return READY_AVAILABILITY_TEXT;
       }
 
-      const missing = missingIngredients(dish, keys);
+      const missing = missingIngredients(dish, currentPantry);
       if (missing.length === 0) {
         return null;
       }
@@ -753,9 +751,8 @@ if (app) {
   const updateMenu = () => {
     syncCookedPanelState();
     const searchedDishes = filterDishes(dishes, query);
-    const keys = pantryKeys(pantry);
     const visibleDishes = onlyCanCook
-      ? searchedDishes.filter((dish) => canCook(dish, keys))
+      ? searchedDishes.filter((dish) => canCook(dish, pantry))
       : searchedDishes;
     const emptyMessage =
       dishes.length === 0
@@ -844,7 +841,7 @@ if (app) {
           syncShoppingList(beforeSplit.toBuy);
         },
       },
-      createAvailabilityLabel(keys),
+      createAvailabilityLabel(pantry),
       cooking,
     );
 

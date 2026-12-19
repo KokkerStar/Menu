@@ -7,11 +7,14 @@ import {
   missingIngredients,
   moveBoughtToPantry,
   pantryItemsForDish,
-  pantryKeys,
   removeFromPantry,
 } from './pantry';
 import type { Quantity } from './quantity';
-import type { ShoppingItem } from './shoppingList';
+import {
+  buildShoppingList,
+  splitByPantry,
+  type ShoppingItem,
+} from './shoppingList';
 
 describe('addToPantry', () => {
   it('adds comma- and newline-separated items preserving quantities and decimal commas', () => {
@@ -287,21 +290,6 @@ describe('removeFromPantry', () => {
   });
 });
 
-describe('pantryKeys', () => {
-  it('returns a Set of normalized ingredient keys without mutating input', () => {
-    const initial = ['Jajka 6 szt.', 'mąka 500 g', '  Sól  ', 'mąka 1 kg'];
-    const keys = pantryKeys(initial);
-
-    expect(keys).toEqual(new Set(['jajka', 'mąka', 'sól']));
-    expect(initial).toEqual(['Jajka 6 szt.', 'mąka 500 g', '  Sól  ', 'mąka 1 kg']);
-  });
-
-  it('returns an empty Set for empty pantry and ignores blank entries', () => {
-    expect(pantryKeys([])).toEqual(new Set());
-    expect(pantryKeys(['   ', ''])).toEqual(new Set());
-  });
-});
-
 describe('knownIngredientNames', () => {
   it('returns unique ingredient names without quantities, sorted alphabetically with pl locale', () => {
     const dishes: Dish[] = [
@@ -362,9 +350,9 @@ describe('missingIngredients', () => {
         'sól',
       ],
     };
-    const keys = pantryKeys(['Jajka 6 szt.', 'sól']);
+    const pantry = ['Jajka 6 szt.', 'sól'];
 
-    expect(missingIngredients(dish, keys)).toEqual([
+    expect(missingIngredients(dish, pantry)).toEqual([
       'Mąka',
       'mleko',
       'czosnku',
@@ -377,18 +365,26 @@ describe('missingIngredients', () => {
       '2 ząbki czosnku',
       'sól',
     ]);
-    expect(keys).toEqual(new Set(['jajka', 'sól']));
+    expect(pantry).toEqual(['Jajka 6 szt.', 'sól']);
   });
 
   it('matches case-insensitively with Polish characters and collapses extra spaces', () => {
     const dish: Dish = {
       id: '1',
       name: 'Zupa',
-      ingredients: ['Śmietana  200 ml', '  Bulion   warzywny  ', 'ryż 100 g'],
+      ingredients: [
+        'Śmietana  200 ml',
+        '  Bulion   warzywny  ',
+        '  Ser   żółty  200 g',
+        '  Ryż   basmati  300 g',
+      ],
     };
-    const keys = pantryKeys(['śmietana', 'bulion warzywny']);
+    const pantry = ['śmietana', 'bulion warzywny', 'ryż basmati 100 g'];
 
-    expect(missingIngredients(dish, keys)).toEqual(['ryż']);
+    expect(missingIngredients(dish, pantry)).toEqual([
+      'Ser żółty',
+      'Ryż basmati 200 g',
+    ]);
   });
 
   it('returns empty array when all ingredients are present or dish has no ingredients', () => {
@@ -407,18 +403,18 @@ describe('missingIngredients', () => {
       name: 'Spacje',
       ingredients: ['   ', ''],
     };
-    const keys = pantryKeys([
+    const pantry = [
       'jajka',
       'masło',
       'szczypiorek',
       'sól',
       'pieprz',
       'ryż',
-    ]);
+    ];
 
-    expect(missingIngredients(eggs, keys)).toEqual([]);
-    expect(missingIngredients(emptyDish, keys)).toEqual([]);
-    expect(missingIngredients(blankDish, keys)).toEqual([]);
+    expect(missingIngredients(eggs, pantry)).toEqual([]);
+    expect(missingIngredients(emptyDish, pantry)).toEqual([]);
+    expect(missingIngredients(blankDish, pantry)).toEqual([]);
   });
 
   it('preserves trailing numbers that are part of ingredient name', () => {
@@ -428,13 +424,162 @@ describe('missingIngredients', () => {
       ingredients: ['mąka typ 450', 'jajka 2'],
     };
 
-    expect(missingIngredients(dish, new Set())).toEqual([
-      'mąka typ 450',
-      'jajka',
+    expect(missingIngredients(dish, [])).toEqual(['mąka typ 450', 'jajka']);
+    expect(missingIngredients(dish, ['mąka typ 450'])).toEqual(['jajka']);
+    expect(missingIngredients(dish, ['mąka typ 450', 'jajka 1'])).toEqual([
+      'jajka 1 szt.',
     ]);
-    expect(missingIngredients(dish, new Set(['mąka typ 450']))).toEqual([
-      'jajka',
+  });
+
+  it('shows missing quantity only when ingredient is in pantry but insufficient, converting units and keeping dish order', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Makaron z masłem',
+      ingredients: ['masło 100 g', 'makaron 0,5 kg'],
+    };
+    const pantry = ['makaron 250g'];
+
+    expect(missingIngredients(dish, pantry)).toEqual([
+      'masło',
+      'makaron 250 g',
     ]);
+    expect(dish.ingredients).toEqual(['masło 100 g', 'makaron 0,5 kg']);
+    expect(pantry).toEqual(['makaron 250g']);
+  });
+
+  it('returns empty array when pantry has equal or greater quantity', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Spaghetti',
+      ingredients: ['makaron 500 g', 'sos 250 ml'],
+    };
+
+    expect(
+      missingIngredients(dish, ['makaron 500 g', 'sos 0,25 l']),
+    ).toEqual([]);
+    expect(missingIngredients(dish, ['makaron 1 kg', 'sos 1 l'])).toEqual([]);
+  });
+
+  it('sums repeated ingredient in one dish before subtracting pantry once', () => {
+    const dish: Dish = {
+      id: '1',
+      name: 'Zapiekanka',
+      ingredients: ['makaron 200 g', 'makaron 100 g'],
+    };
+
+    expect(missingIngredients(dish, ['makaron 250 g'])).toEqual([
+      'makaron 50 g',
+    ]);
+    expect(missingIngredients(dish, ['makaron 300 g'])).toEqual([]);
+  });
+
+  it('falls back to presence-only matching when quantity is missing, units differ, or multiple units appear', () => {
+    const pastaWithQty: Dish = {
+      id: '1',
+      name: 'Spaghetti',
+      ingredients: ['makaron 500 g'],
+    };
+    const pastaNoQty: Dish = {
+      id: '2',
+      name: 'Makaron',
+      ingredients: ['makaron'],
+    };
+    const pastaMultiUnit: Dish = {
+      id: '3',
+      name: 'Makaron mix',
+      ingredients: ['makaron 200 g', 'makaron 1 opak.'],
+    };
+    const pastaMixedSpecified: Dish = {
+      id: '4',
+      name: 'Makaron mieszany',
+      ingredients: ['makaron 200 g', 'makaron'],
+    };
+
+    expect(missingIngredients(pastaWithQty, ['makaron'])).toEqual([]);
+    expect(missingIngredients(pastaWithQty, ['makaron 1 opak.'])).toEqual([]);
+    expect(missingIngredients(pastaNoQty, ['makaron 250 g'])).toEqual([]);
+    expect(missingIngredients(pastaMultiUnit, ['makaron 100 g'])).toEqual([]);
+    expect(missingIngredients(pastaMixedSpecified, ['makaron 100 g'])).toEqual(
+      [],
+    );
+    expect(missingIngredients(pastaMultiUnit, [])).toEqual(['makaron']);
+    expect(missingIngredients(pastaMixedSpecified, [])).toEqual(['makaron']);
+  });
+
+  it('does not leave zero remainders for fractions and ignores blank pantry entries', () => {
+    const flourDish: Dish = {
+      id: '1',
+      name: 'Ciasto',
+      ingredients: ['mąka 0,1 kg', 'mąka 0,2 kg'],
+    };
+    const milkDish: Dish = {
+      id: '2',
+      name: 'Naleśniki',
+      ingredients: [
+        'mleko 1/3 szklanki',
+        'mleko 1/3 szklanki',
+        'mleko 1/3 szklanki',
+      ],
+    };
+    const thirdCupDish: Dish = {
+      id: '3',
+      name: 'Kawa',
+      ingredients: ['mleko 1/3 szklanki'],
+    };
+
+    expect(missingIngredients(flourDish, ['mąka 300 g'])).toEqual([]);
+    expect(missingIngredients(milkDish, ['mleko 1 szklanka'])).toEqual([]);
+    expect(missingIngredients(thirdCupDish, ['mleko 0,333 szklanki'])).toEqual(
+      [],
+    );
+    expect(missingIngredients(thirdCupDish, ['   ', ''])).toEqual(['mleko']);
+  });
+
+  it('checks each dish independently against full pantry and matches single-dish shopping list', () => {
+    const dishA: Dish = {
+      id: '1',
+      name: 'Spaghetti',
+      ingredients: ['makaron 300 g'],
+    };
+    const dishB: Dish = {
+      id: '2',
+      name: 'Carbonara',
+      ingredients: ['makaron 300 g'],
+    };
+    const pantry = ['makaron 500 g'];
+
+    expect(missingIngredients(dishA, pantry)).toEqual([]);
+    expect(missingIngredients(dishB, pantry)).toEqual([]);
+    expect(canCook(dishA, pantry)).toBe(true);
+    expect(canCook(dishB, pantry)).toBe(true);
+
+    const combinedToBuy = splitByPantry(
+      buildShoppingList([dishA, dishB], [dishA.id, dishB.id]),
+      pantry,
+    ).toBuy;
+    expect(combinedToBuy).toHaveLength(1);
+    expect(combinedToBuy[0].amountText).toBe('100 g');
+
+    const singleDish: Dish = {
+      id: '3',
+      name: 'Obiad',
+      ingredients: ['masło 100 g', 'makaron 500 g', 'sól'],
+    };
+    const singlePantry = ['makaron 250 g', 'sól'];
+    const singleToBuy = splitByPantry(
+      buildShoppingList([singleDish], [singleDish.id]),
+      singlePantry,
+    ).toBuy;
+
+    expect(missingIngredients(singleDish, singlePantry)).toEqual([
+      'masło',
+      'makaron 250 g',
+    ]);
+    expect(singleToBuy.map((item) => item.key)).toEqual(['masło', 'makaron']);
+
+    const afterMovingBought = moveBoughtToPantry(singlePantry, singleToBuy);
+    expect(missingIngredients(singleDish, afterMovingBought)).toEqual([]);
+    expect(canCook(singleDish, afterMovingBought)).toBe(true);
   });
 });
 
@@ -445,11 +590,11 @@ describe('canCook', () => {
       name: 'Jajecznica',
       ingredients: ['jajka 3 szt.', 'masło 20 g', 'sól'],
     };
-    const keys = pantryKeys(['Jajka', 'masło', 'sól', 'pieprz']);
+    const pantry = ['Jajka', 'masło', 'sól', 'pieprz'];
 
-    expect(canCook(dish, keys)).toBe(true);
+    expect(canCook(dish, pantry)).toBe(true);
     expect(dish.ingredients).toEqual(['jajka 3 szt.', 'masło 20 g', 'sól']);
-    expect(keys).toEqual(new Set(['jajka', 'masło', 'sól', 'pieprz']));
+    expect(pantry).toEqual(['Jajka', 'masło', 'sól', 'pieprz']);
   });
 
   it('returns false when at least one ingredient is missing', () => {
@@ -458,20 +603,53 @@ describe('canCook', () => {
       name: 'Naleśniki',
       ingredients: ['mąka', 'mleko', 'jajka'],
     };
-    const keys = pantryKeys(['jajka', 'mąka']);
+    const pantry = ['jajka', 'mąka'];
 
-    expect(canCook(dish, keys)).toBe(false);
-    expect(canCook(dish, new Set())).toBe(false);
+    expect(canCook(dish, pantry)).toBe(false);
+    expect(canCook(dish, [])).toBe(false);
+  });
+
+  it('respects quantities and safe fallback rules consistently with missingIngredients', () => {
+    const pasta: Dish = {
+      id: '1',
+      name: 'Spaghetti',
+      ingredients: ['makaron 500 g'],
+    };
+    const doubledPasta: Dish = {
+      id: '2',
+      name: 'Zapiekanka',
+      ingredients: ['makaron 200 g', 'makaron 100 g'],
+    };
+    const multiUnitPasta: Dish = {
+      id: '3',
+      name: 'Mix',
+      ingredients: ['makaron 200 g', 'makaron 1 opak.'],
+    };
+    const unspecifiedPasta: Dish = {
+      id: '4',
+      name: 'Prosty makaron',
+      ingredients: ['makaron'],
+    };
+
+    expect(canCook(pasta, ['makaron 250 g'])).toBe(false);
+    expect(canCook(pasta, ['makaron 500 g'])).toBe(true);
+    expect(canCook(pasta, ['makaron 1 kg'])).toBe(true);
+    expect(canCook(pasta, ['makaron'])).toBe(true);
+    expect(canCook(pasta, ['makaron 1 opak.'])).toBe(true);
+    expect(canCook(doubledPasta, ['makaron 250 g'])).toBe(false);
+    expect(canCook(doubledPasta, ['makaron 300 g'])).toBe(true);
+    expect(canCook(multiUnitPasta, ['makaron 100 g'])).toBe(true);
+    expect(canCook(unspecifiedPasta, ['makaron 250 g'])).toBe(true);
   });
 
   it('returns false when dish has no ingredients or only blank entries', () => {
-    const keys = pantryKeys(['jajka', 'masło']);
+    const pantry = ['jajka', 'masło'];
 
-    expect(canCook({ id: '1', name: 'Puste', ingredients: [] }, keys)).toBe(
+    expect(canCook({ id: '1', name: 'Puste', ingredients: [] }, pantry)).toBe(
       false,
     );
     expect(
-      canCook({ id: '2', name: 'Spacje', ingredients: ['   ', ''] }, keys),
+      canCook({ id: '2', name: 'Spacje', ingredients: ['   ', ''] }, pantry),
     ).toBe(false);
   });
 });
