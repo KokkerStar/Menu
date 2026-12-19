@@ -50,9 +50,11 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T15 ✅ | Co ugotuję | Czego brakuje do dania, filtr dań, do których mam wszystko. → `docs/tasks/T15-co-ugotuje.md` |
 | T16 ✅ | Zakupy i dom | Rzeczy z domu schodzą z listy zakupów, kupione trafiają do domu. → `docs/tasks/T16-zakupy-i-dom.md` |
 | T17 ✅ | Pełna kopia zapasowa | Plik kopii obejmuje też „Mam w domu” i listę zakupów, stare pliki nadal działają. → `docs/tasks/T17-pelna-kopia.md` |
-| T18 | Ugotowane | Po ugotowaniu zaznaczam, co się skończyło, a strona usuwa to z „Mam w domu”. → `docs/tasks/T18-ugotowane.md` |
+| T18 ✅ | Ugotowane | Po ugotowaniu zaznaczam, co się skończyło, a strona usuwa to z „Mam w domu”. → `docs/tasks/T18-ugotowane.md` |
+| T19 | Ikona aplikacji | Ikona i manifest: Menu otwiera się z ekranu głównego telefonu jak aplikacja. → `docs/tasks/T19-ikona-aplikacji.md` |
+| T20 | Bez internetu | Po pierwszym otwarciu strona działa także bez zasięgu. → `docs/tasks/T20-bez-internetu.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16) i pełna kopia zapasowa (T17) działają, teraz dodajemy „Ugotowane” (T18).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17) i „Ugotowane” (T18) działają, teraz robimy z Menu aplikację na telefon (T19–T20).
 
 ## Przyszły kierunek (NIE w MVP)
 
