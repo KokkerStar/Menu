@@ -4,9 +4,11 @@ import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import {
+  addCustom,
   buildShoppingList,
   keepExisting,
   keepListed,
+  removeCustom,
   toggleBought,
   toggleSelected,
   type ShoppingItem,
@@ -15,6 +17,7 @@ import { loadDishes, saveDishes } from './storage/dishStorage';
 import { loadShopping, saveShopping } from './storage/shoppingStorage';
 import { renderAddDishForm } from './ui/addDishForm';
 import { renderBackupPanel } from './ui/backupPanel';
+import { renderCustomItemForm } from './ui/customItemForm';
 import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
 import { renderMenu } from './ui/menuView';
@@ -24,8 +27,9 @@ import { renderShoppingList } from './ui/shoppingListView';
 
 const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
 const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać dań w przeglądarce.';
+const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const CLEAR_SHOPPING_CONFIRM_MESSAGE =
-  'Wyczyścić listę zakupów? Dania na karcie zostaną.';
+  'Wyczyścić całą listę zakupów, razem z dopisanymi rzeczami? Dania na karcie zostaną.';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 
@@ -58,7 +62,8 @@ if (app) {
   let dishes = loadDishes(window.localStorage);
   const initialShopping = loadShopping(window.localStorage);
   let selectedIds = keepExisting(initialShopping.dishIds, dishes);
-  const initialItems = buildShoppingList(dishes, selectedIds);
+  let customItems = initialShopping.custom;
+  const initialItems = buildShoppingList(dishes, selectedIds, customItems);
   let bought = keepListed(initialShopping.bought, initialItems);
 
   let query = '';
@@ -69,23 +74,46 @@ if (app) {
   shoppingSection.className = 'shopping-section';
   shoppingSection.setAttribute('aria-label', 'Lista zakupów');
 
+  const shoppingListContainer = document.createElement('div');
+  shoppingListContainer.className = 'shopping-list-container';
+
+  const customItemFormContainer = document.createElement('div');
+  customItemFormContainer.className = 'custom-item-form-container';
+
+  shoppingSection.append(shoppingListContainer, customItemFormContainer);
+
   const getVisibleDishes = () => filterDishes(dishes, query);
 
   const updateShoppingList = (
-    items: ShoppingItem[] = buildShoppingList(dishes, selectedIds),
+    items: ShoppingItem[] = buildShoppingList(dishes, selectedIds, customItems),
   ) => {
-    renderShoppingList(shoppingSection, items, selectedIds.length, bought, {
+    renderShoppingList(shoppingListContainer, items, selectedIds.length, bought, {
       onToggleBought: (key, isBought) => {
-        const currentItems = buildShoppingList(dishes, selectedIds);
+        const currentItems = buildShoppingList(dishes, selectedIds, customItems);
         bought = keepListed(toggleBought(bought, key, isBought), currentItems);
-        saveShopping(window.localStorage, { dishIds: selectedIds, bought });
+        saveShopping(window.localStorage, {
+          dishIds: selectedIds,
+          bought,
+          custom: customItems,
+        });
         updateShoppingList(currentItems);
         const targetCheckbox = Array.from(
-          shoppingSection.querySelectorAll<HTMLInputElement>(
+          shoppingListContainer.querySelectorAll<HTMLInputElement>(
             '.shopping-list-checkbox',
           ),
         ).find((checkbox) => checkbox.dataset.itemKey === key);
         targetCheckbox?.focus();
+      },
+      onRemoveCustom: (key) => {
+        customItems = removeCustom(customItems, key);
+        const nextItems = buildShoppingList(dishes, selectedIds, customItems);
+        bought = keepListed(bought, nextItems);
+        saveShopping(window.localStorage, {
+          dishIds: selectedIds,
+          bought,
+          custom: customItems,
+        });
+        updateShoppingList(nextItems);
       },
       onClear: () => {
         if (!window.confirm(CLEAR_SHOPPING_CONFIRM_MESSAGE)) {
@@ -93,7 +121,12 @@ if (app) {
         }
         selectedIds = [];
         bought = [];
-        saveShopping(window.localStorage, { dishIds: selectedIds, bought });
+        customItems = [];
+        saveShopping(window.localStorage, {
+          dishIds: selectedIds,
+          bought,
+          custom: customItems,
+        });
         updateMenu();
         updateShoppingList([]);
       },
@@ -102,9 +135,13 @@ if (app) {
 
   const syncShoppingList = () => {
     selectedIds = keepExisting(selectedIds, dishes);
-    const items = buildShoppingList(dishes, selectedIds);
+    const items = buildShoppingList(dishes, selectedIds, customItems);
     bought = keepListed(bought, items);
-    saveShopping(window.localStorage, { dishIds: selectedIds, bought });
+    saveShopping(window.localStorage, {
+      dishIds: selectedIds,
+      bought,
+      custom: customItems,
+    });
     updateShoppingList(items);
   };
 
@@ -132,14 +169,18 @@ if (app) {
           }
           dishes = removeDish(dishes, id);
           selectedIds = keepExisting(selectedIds, dishes);
-          const items = buildShoppingList(dishes, selectedIds);
+          const items = buildShoppingList(dishes, selectedIds, customItems);
           bought = keepListed(bought, items);
           if (editingId === id) {
             editingId = null;
             editDraft = null;
           }
           saveDishes(window.localStorage, dishes);
-          saveShopping(window.localStorage, { dishIds: selectedIds, bought });
+          saveShopping(window.localStorage, {
+            dishIds: selectedIds,
+            bought,
+            custom: customItems,
+          });
           updateMenu();
           updateShoppingList(items);
         },
@@ -202,6 +243,29 @@ if (app) {
   updateMenu();
   updateShoppingList(initialItems);
 
+  renderCustomItemForm(customItemFormContainer, (text) => {
+    const currentItems = buildShoppingList(dishes, selectedIds, customItems);
+    const result = addCustom(customItems, text, currentItems);
+    if ('error' in result) {
+      return result.error;
+    }
+
+    const nextCustom = result.custom;
+    try {
+      saveShopping(window.localStorage, {
+        dishIds: selectedIds,
+        bought,
+        custom: nextCustom,
+      });
+    } catch {
+      return SAVE_SHOPPING_ERROR_MESSAGE;
+    }
+
+    customItems = nextCustom;
+    updateShoppingList(buildShoppingList(dishes, selectedIds, customItems));
+    return null;
+  });
+
   card.append(header, controls, menuList);
 
   const addDishSection = document.createElement('section');
@@ -243,9 +307,13 @@ if (app) {
 
       dishes = parsed;
       selectedIds = keepExisting(selectedIds, dishes);
-      const items = buildShoppingList(dishes, selectedIds);
+      const items = buildShoppingList(dishes, selectedIds, customItems);
       bought = keepListed(bought, items);
-      saveShopping(window.localStorage, { dishIds: selectedIds, bought });
+      saveShopping(window.localStorage, {
+        dishIds: selectedIds,
+        bought,
+        custom: customItems,
+      });
       editingId = null;
       editDraft = null;
       updateMenu();

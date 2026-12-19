@@ -1,12 +1,13 @@
 import type { ShoppingItem } from '../domain/shoppingList';
 
 const EMPTY_SELECTION_MESSAGE =
-  'Zaznacz dania na karcie, a ich składniki pojawią się tutaj.';
+  'Zaznacz dania na karcie albo dopisz coś poniżej.';
 const NO_INGREDIENTS_MESSAGE = 'Wybrane dania nie mają składników.';
 
 export type ShoppingListHandlers = {
   onToggleBought: (key: string, isBought: boolean) => void;
   onClear: () => void;
+  onRemoveCustom: (key: string) => void;
 };
 
 export function renderShoppingList(
@@ -24,7 +25,9 @@ export function renderShoppingList(
   heading.textContent = 'Lista zakupów';
   header.append(heading);
 
-  if (selectedCount > 0) {
+  const hasCustom = items.some((item) => item.isCustom);
+
+  if (selectedCount > 0 || hasCustom) {
     const clearButton = document.createElement('button');
     clearButton.type = 'button';
     clearButton.className = 'shopping-list-clear';
@@ -35,18 +38,11 @@ export function renderShoppingList(
     header.append(clearButton);
   }
 
-  if (selectedCount <= 0) {
-    const empty = document.createElement('p');
-    empty.className = 'shopping-list-empty';
-    empty.textContent = EMPTY_SELECTION_MESSAGE;
-    container.replaceChildren(header, empty);
-    return;
-  }
-
   if (items.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'shopping-list-empty';
-    empty.textContent = NO_INGREDIENTS_MESSAGE;
+    empty.textContent =
+      selectedCount > 0 ? NO_INGREDIENTS_MESSAGE : EMPTY_SELECTION_MESSAGE;
     container.replaceChildren(header, empty);
     return;
   }
@@ -57,15 +53,18 @@ export function renderShoppingList(
   const meta = document.createElement('div');
   meta.className = 'shopping-list-meta';
 
-  const summary = document.createElement('p');
-  summary.className = 'shopping-list-summary';
-  summary.textContent = `Wybrane dania: ${selectedCount}`;
+  if (selectedCount > 0) {
+    const summary = document.createElement('p');
+    summary.className = 'shopping-list-summary';
+    summary.textContent = `Wybrane dania: ${selectedCount}`;
+    meta.append(summary);
+  }
 
   const progress = document.createElement('p');
   progress.className = 'shopping-list-progress';
   progress.textContent = `Kupione: ${boughtCount} z ${items.length}`;
 
-  meta.append(summary, progress);
+  meta.append(progress);
 
   const list = document.createElement('ul');
   list.className = 'shopping-list-items';
@@ -97,13 +96,30 @@ export function renderShoppingList(
     ingredient.className = 'shopping-list-ingredient';
     ingredient.textContent = item.label;
 
-    const dishes = document.createElement('span');
-    dishes.className = 'shopping-list-dishes';
-    dishes.textContent = item.dishNames.join(', ');
+    content.append(ingredient);
 
-    content.append(ingredient, document.createTextNode(' '), dishes);
+    if (item.dishNames.length > 0) {
+      const dishes = document.createElement('span');
+      dishes.className = 'shopping-list-dishes';
+      dishes.textContent = item.dishNames.join(', ');
+      content.append(document.createTextNode(' '), dishes);
+    }
+
     label.append(checkbox, content);
     li.append(label);
+
+    if (item.isCustom) {
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.className = 'shopping-list-remove';
+      removeButton.textContent = 'Usuń';
+      removeButton.setAttribute('aria-label', `Usuń z listy: ${item.label}`);
+      removeButton.addEventListener('click', () => {
+        handlers?.onRemoveCustom(item.key);
+      });
+      li.append(removeButton);
+    }
+
     list.append(li);
   }
 
