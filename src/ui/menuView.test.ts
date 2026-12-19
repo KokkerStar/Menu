@@ -35,7 +35,9 @@ describe('renderMenu', () => {
     renderMenu(container, []);
 
     expect(container.querySelectorAll('.dish')).toHaveLength(0);
-    expect(container.textContent).toBe('Karta jest pusta — dodaj pierwsze danie.');
+    expect(container.textContent).toBe(
+      'Karta jest pusta — kliknij + u góry i dodaj pierwsze danie.',
+    );
   });
 
   it('renders a custom emptyMessage when provided and the dish list is empty', () => {
@@ -56,7 +58,9 @@ describe('renderMenu', () => {
     renderMenu(container, []);
 
     expect(container.querySelectorAll('.dish')).toHaveLength(0);
-    expect(container.textContent).toBe('Karta jest pusta — dodaj pierwsze danie.');
+    expect(container.textContent).toBe(
+      'Karta jest pusta — kliknij + u góry i dodaj pierwsze danie.',
+    );
   });
 
   it('inserts dish text safely without parsing HTML', () => {

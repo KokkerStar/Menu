@@ -3,6 +3,7 @@ import type { Dish } from './dish';
 import {
   addCustom,
   buildShoppingList,
+  countToBuy,
   dropChangedBought,
   ingredientKey,
   keepExisting,
@@ -1005,5 +1006,57 @@ describe('dropChangedBought', () => {
     expect(bought).toEqual(['kawa']);
     expect(before).toEqual(beforeSnapshot);
     expect(after).toEqual(afterSnapshot);
+  });
+});
+
+describe('countToBuy', () => {
+  const sampleItems: ShoppingItem[] = [
+    {
+      key: 'jajka',
+      label: 'jajka',
+      amountText: '3 szt.',
+      dishNames: ['Jajecznica'],
+      isCustom: false,
+    },
+    {
+      key: 'masło',
+      label: 'masło',
+      amountText: '',
+      dishNames: ['Jajecznica'],
+      isCustom: false,
+    },
+    {
+      key: 'kawa',
+      label: 'kawa',
+      amountText: '250 g',
+      dishNames: [],
+      isCustom: true,
+    },
+  ];
+
+  it('returns 0 when toBuy list is empty', () => {
+    expect(countToBuy([], [])).toBe(0);
+    expect(countToBuy([], ['jajka'])).toBe(0);
+  });
+
+  it('counts all items when nothing is bought', () => {
+    expect(countToBuy(sampleItems, [])).toBe(3);
+  });
+
+  it('excludes bought items and ignores keys absent from toBuy or duplicated in bought', () => {
+    expect(countToBuy(sampleItems, ['jajka'])).toBe(2);
+    expect(
+      countToBuy(sampleItems, ['jajka', 'jajka', 'nieistniejący', 'kawa']),
+    ).toBe(1);
+    expect(countToBuy(sampleItems, ['jajka', 'masło', 'kawa'])).toBe(0);
+  });
+
+  it('does not mutate input arrays', () => {
+    const itemsCopy = structuredClone(sampleItems);
+    const bought = ['masło'];
+
+    expect(countToBuy(itemsCopy, bought)).toBe(2);
+    expect(itemsCopy).toEqual(sampleItems);
+    expect(bought).toEqual(['masło']);
   });
 });

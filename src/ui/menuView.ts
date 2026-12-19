@@ -1,6 +1,7 @@
 import { type Dish, formatIngredients } from '../domain/dish';
 
-const EMPTY_MENU_MESSAGE = 'Karta jest pusta — dodaj pierwsze danie.';
+const EMPTY_MENU_MESSAGE =
+  'Karta jest pusta — kliknij + u góry i dodaj pierwsze danie.';
 const READY_AVAILABILITY_TEXT = 'Masz wszystko';
 
 export type MenuActions = {

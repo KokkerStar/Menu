@@ -4,7 +4,7 @@ import type { ShoppingItem } from '../domain/shoppingList';
 import { renderShoppingList } from './shoppingListView';
 
 describe('renderShoppingList', () => {
-  it('renders heading, empty message, and hides clear button when no dishes or custom items exist', () => {
+  it('renders empty message without h2 heading and hides clear button when no dishes or custom items exist', () => {
     const container = document.createElement('div');
 
     renderShoppingList(container, [], 0, [], {
@@ -13,7 +13,7 @@ describe('renderShoppingList', () => {
       onRemoveCustom: vi.fn(),
     });
 
-    expect(container.querySelector('h2')?.textContent).toBe('Lista zakupów');
+    expect(container.querySelector('h2')).toBeNull();
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
       'Zaznacz dania na karcie albo kliknij „Dopisz do listy”.',
     );
@@ -33,7 +33,7 @@ describe('renderShoppingList', () => {
       onRemoveCustom: vi.fn(),
     });
 
-    expect(container.querySelector('h2')?.textContent).toBe('Lista zakupów');
+    expect(container.querySelector('h2')).toBeNull();
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
       'Wybrane dania nie mają składników.',
     );
@@ -137,7 +137,7 @@ describe('renderShoppingList', () => {
       onRemoveCustom: vi.fn(),
     });
 
-    expect(container.querySelector('h2')?.textContent).toBe('Lista zakupów');
+    expect(container.querySelector('h2')).toBeNull();
     expect(container.querySelector('.shopping-list-clear')?.textContent).toBe(
       'Wyczyść listę',
     );
