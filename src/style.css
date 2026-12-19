@@ -448,6 +448,9 @@ h1 {
 }
 
 .shopping-list-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   min-height: 44px;
   border-bottom: 1px solid var(--border-divider);
 }
@@ -458,13 +461,40 @@ h1 {
 
 .shopping-list-item-label {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 0.75rem;
-  width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 0.55rem 0;
   cursor: pointer;
   user-select: none;
+}
+
+.shopping-list-remove {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.65rem;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.shopping-list-remove:hover {
+  color: var(--text-error);
+  border-color: var(--text-error);
+  background-color: #fdf2f2;
+}
+
+.shopping-list-remove:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
 }
 
 .shopping-list-checkbox {
@@ -518,6 +548,70 @@ h1 {
 
 .shopping-list-item--bought .shopping-list-dishes {
   text-decoration: line-through;
+}
+
+.custom-item-form-container {
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-divider);
+}
+
+.custom-item-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.custom-item-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.form-input.custom-item-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.6rem 0.85rem;
+}
+
+.custom-item-submit {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-on-accent);
+  background-color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.custom-item-submit:hover {
+  background-color: var(--accent-hover);
+}
+
+.custom-item-submit:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.form-error.custom-item-error {
+  margin: 0.5rem 0 0;
+}
+
+@media (min-width: 360px) {
+  .custom-item-row {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .form-input.custom-item-input {
+    width: auto;
+  }
 }
 
 .add-dish-section {

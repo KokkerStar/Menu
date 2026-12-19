@@ -4,19 +4,21 @@ import type { ShoppingItem } from '../domain/shoppingList';
 import { renderShoppingList } from './shoppingListView';
 
 describe('renderShoppingList', () => {
-  it('renders heading, empty message, and hides clear button when no dishes are selected', () => {
+  it('renders heading, empty message, and hides clear button when no dishes or custom items exist', () => {
     const container = document.createElement('div');
 
     renderShoppingList(container, [], 0, [], {
       onToggleBought: vi.fn(),
       onClear: vi.fn(),
+      onRemoveCustom: vi.fn(),
     });
 
     expect(container.querySelector('h2')?.textContent).toBe('Lista zakupów');
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
-      'Zaznacz dania na karcie, a ich składniki pojawią się tutaj.',
+      'Zaznacz dania na karcie albo dopisz coś poniżej.',
     );
     expect(container.querySelector('.shopping-list-clear')).toBeNull();
+    expect(container.querySelector('.shopping-list-summary')).toBeNull();
     expect(container.querySelector('.shopping-list-progress')).toBeNull();
     expect(container.querySelector('ul')).toBeNull();
   });
@@ -28,6 +30,7 @@ describe('renderShoppingList', () => {
     renderShoppingList(container, [], 2, [], {
       onToggleBought: vi.fn(),
       onClear,
+      onRemoveCustom: vi.fn(),
     });
 
     expect(container.querySelector('h2')?.textContent).toBe('Lista zakupów');
@@ -44,6 +47,58 @@ describe('renderShoppingList', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  it('renders custom-only list without selected-dishes summary and with clear button', () => {
+    const container = document.createElement('div');
+    const onClear = vi.fn();
+    const onRemoveCustom = vi.fn();
+    const items: ShoppingItem[] = [
+      {
+        key: 'papier toaletowy',
+        label: 'papier toaletowy',
+        dishNames: [],
+        isCustom: true,
+      },
+      {
+        key: 'kawa',
+        label: 'kawa',
+        dishNames: [],
+        isCustom: true,
+      },
+    ];
+
+    renderShoppingList(container, items, 0, ['kawa'], {
+      onToggleBought: vi.fn(),
+      onClear,
+      onRemoveCustom,
+    });
+
+    expect(container.querySelector('.shopping-list-summary')).toBeNull();
+    expect(container.querySelector('.shopping-list-progress')?.textContent).toBe(
+      'Kupione: 1 z 2',
+    );
+    expect(container.querySelector('.shopping-list-clear')?.textContent).toBe(
+      'Wyczyść listę',
+    );
+
+    const listItems = container.querySelectorAll('ul > li');
+    expect(listItems).toHaveLength(2);
+    expect(listItems[0].querySelector('.shopping-list-dishes')).toBeNull();
+
+    const removeButton = listItems[0].querySelector<HTMLButtonElement>(
+      '.shopping-list-remove',
+    );
+    expect(removeButton?.textContent).toBe('Usuń');
+    expect(removeButton?.getAttribute('aria-label')).toBe(
+      'Usuń z listy: papier toaletowy',
+    );
+    expect(listItems[0].querySelector('label')?.contains(removeButton)).toBe(
+      false,
+    );
+
+    removeButton?.click();
+    expect(onRemoveCustom).toHaveBeenCalledWith('papier toaletowy');
+  });
+
   it('renders selected count, bought counter, clear button, and checkboxes in labels keeping item order', () => {
     const container = document.createElement('div');
     const items: ShoppingItem[] = [
@@ -51,22 +106,26 @@ describe('renderShoppingList', () => {
         key: 'jajka',
         label: 'jajka',
         dishNames: ['Jajecznica na maśle', 'Naleśniki z serem'],
+        isCustom: false,
       },
       {
         key: 'masło',
         label: 'masło',
         dishNames: ['Jajecznica na maśle'],
+        isCustom: true,
       },
       {
         key: 'mleko',
         label: 'mleko',
         dishNames: ['Naleśniki z serem'],
+        isCustom: false,
       },
     ];
 
     renderShoppingList(container, items, 2, ['jajka', 'nieistniejący'], {
       onToggleBought: vi.fn(),
       onClear: vi.fn(),
+      onRemoveCustom: vi.fn(),
     });
 
     expect(container.querySelector('h2')?.textContent).toBe('Lista zakupów');
@@ -86,12 +145,15 @@ describe('renderShoppingList', () => {
     expect(listItems[0].classList.contains('shopping-list-item--bought')).toBe(
       true,
     );
+    expect(listItems[0].querySelector('.shopping-list-remove')).toBeNull();
     expect(listItems[1].classList.contains('shopping-list-item--bought')).toBe(
       false,
     );
+    expect(listItems[1].querySelector('.shopping-list-remove')).not.toBeNull();
     expect(listItems[2].classList.contains('shopping-list-item--bought')).toBe(
       false,
     );
+    expect(listItems[2].querySelector('.shopping-list-remove')).toBeNull();
 
     const firstLabel = listItems[0].querySelector('label');
     const firstCheckbox = firstLabel?.querySelector<HTMLInputElement>(
@@ -123,13 +185,14 @@ describe('renderShoppingList', () => {
     const container = document.createElement('div');
     const onToggleBought = vi.fn();
     const items: ShoppingItem[] = [
-      { key: 'jajka', label: 'jajka', dishNames: ['Jajecznica'] },
-      { key: 'masło', label: 'masło', dishNames: ['Jajecznica'] },
+      { key: 'jajka', label: 'jajka', dishNames: ['Jajecznica'], isCustom: false },
+      { key: 'masło', label: 'masło', dishNames: ['Jajecznica'], isCustom: false },
     ];
 
     renderShoppingList(container, items, 1, ['masło'], {
       onToggleBought,
       onClear: vi.fn(),
+      onRemoveCustom: vi.fn(),
     });
 
     const checkboxes = container.querySelectorAll<HTMLInputElement>(
@@ -145,16 +208,37 @@ describe('renderShoppingList', () => {
     expect(onToggleBought).toHaveBeenCalledWith('masło', false);
   });
 
+  it('does not toggle checkbox when clicking remove button on custom item', () => {
+    const container = document.createElement('div');
+    const onToggleBought = vi.fn();
+    const onRemoveCustom = vi.fn();
+    const items: ShoppingItem[] = [
+      { key: 'kawa', label: 'kawa', dishNames: [], isCustom: true },
+    ];
+
+    renderShoppingList(container, items, 0, [], {
+      onToggleBought,
+      onClear: vi.fn(),
+      onRemoveCustom,
+    });
+
+    container.querySelector<HTMLButtonElement>('.shopping-list-remove')?.click();
+
+    expect(onRemoveCustom).toHaveBeenCalledWith('kawa');
+    expect(onToggleBought).not.toHaveBeenCalled();
+  });
+
   it('calls onClear when clear button is clicked', () => {
     const container = document.createElement('div');
     const onClear = vi.fn();
     const items: ShoppingItem[] = [
-      { key: 'sól', label: 'sól', dishNames: ['Jajecznica'] },
+      { key: 'sól', label: 'sól', dishNames: ['Jajecznica'], isCustom: false },
     ];
 
     renderShoppingList(container, items, 1, [], {
       onToggleBought: vi.fn(),
       onClear,
+      onRemoveCustom: vi.fn(),
     });
 
     container.querySelector<HTMLButtonElement>('.shopping-list-clear')?.click();
@@ -164,7 +248,7 @@ describe('renderShoppingList', () => {
   it('replaces previous content when rendered again', () => {
     const container = document.createElement('div');
     const items: ShoppingItem[] = [
-      { key: 'sól', label: 'sól', dishNames: ['Jajecznica'] },
+      { key: 'sól', label: 'sól', dishNames: ['Jajecznica'], isCustom: false },
     ];
 
     renderShoppingList(container, items, 1, ['sól']);
@@ -173,7 +257,7 @@ describe('renderShoppingList', () => {
     expect(container.querySelector('ul')).toBeNull();
     expect(container.querySelector('.shopping-list-clear')).toBeNull();
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
-      'Zaznacz dania na karcie, a ich składniki pojawią się tutaj.',
+      'Zaznacz dania na karcie albo dopisz coś poniżej.',
     );
   });
 
@@ -184,6 +268,7 @@ describe('renderShoppingList', () => {
         key: '<b>sól</b>',
         label: '<b>sól</b>',
         dishNames: ['<img src=x onerror=alert(1)>'],
+        isCustom: true,
       },
     ];
 
@@ -197,5 +282,10 @@ describe('renderShoppingList', () => {
     expect(container.querySelector('.shopping-list-dishes')?.textContent).toBe(
       '<img src=x onerror=alert(1)>',
     );
+    expect(
+      container
+        .querySelector('.shopping-list-remove')
+        ?.getAttribute('aria-label'),
+    ).toBe('Usuń z listy: <b>sól</b>');
   });
 });
