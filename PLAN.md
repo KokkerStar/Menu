@@ -44,16 +44,18 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T09 ✅ | Lista zakupów | Wybór dań na karcie, składniki zebrane w jedną listę bez powtórzeń. → `docs/tasks/T09-lista-zakupow.md` |
 | T10 ✅ | Odhaczanie zakupów | Odhaczanie kupionych rzeczy i czyszczenie listy. → `docs/tasks/T10-odhaczanie-zakupow.md` |
 | T11 ✅ | Własne pozycje | Dopisywanie do listy zakupów rzeczy spoza dań. → `docs/tasks/T11-wlasne-pozycje.md` |
-| T12 | Ilości składników | Opcjonalna ilość w tekście składnika („mąka 500 g”), sumowana na liście zakupów. → `docs/tasks/T12-ilosci-skladnikow.md` |
-| T13 | Ilości: wygoda | Podpowiedzi w formularzach, odhaczenie znika po zmianie ilości. → `docs/tasks/T13-ilosci-wygoda.md` |
+| T12 ✅ | Ilości składników | Opcjonalna ilość w tekście składnika („mąka 500 g”), sumowana na liście zakupów. → `docs/tasks/T12-ilosci-skladnikow.md` |
+| T13 ✅ | Ilości: wygoda | Podpowiedzi w formularzach, odhaczenie znika po zmianie ilości. → `docs/tasks/T13-ilosci-wygoda.md` |
+| T14 | Mam w domu | Lista rzeczy, które mam w domu („lodówka”). → `docs/tasks/T14-mam-w-domu.md` |
+| T15 | Co ugotuję | Czego brakuje do dania, filtr dań, do których mam wszystko. → `docs/tasks/T15-co-ugotuje.md` |
+| T16 | Zakupy i dom | Rzeczy z domu schodzą z listy zakupów, kupione trafiają do domu. → `docs/tasks/T16-zakupy-i-dom.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów działa (T09–T11), teraz dodajemy ilości składników (T12–T13).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami działa (T09–T13), teraz budujemy „lodówkę” (T14–T16).
 
 ## Przyszły kierunek (NIE w MVP)
 
 Zapisuję te pomysły tylko po to, żeby nie zamknąć sobie drogi. **Nie budujemy ich teraz** i nie dodajemy do nich kodu „na zapas”.
 
-- **Lodówka.** Wpisuję, co mam po zakupach, a karta podpowiada, co mogę ugotować z tego, co już jest w domu.
 - Później ewentualnie: kategorie dań.
 
 Do tych funkcji wystarczy, że składniki są listą napisów i że dane mają wersję.
