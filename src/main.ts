@@ -17,6 +17,7 @@ import {
 import {
   addCustom,
   buildShoppingList,
+  countToBuy,
   dropChangedBought,
   keepExisting,
   keepListed,
@@ -53,7 +54,10 @@ import { renderCustomItemForm } from './ui/customItemForm';
 import { createDialog } from './ui/dialog';
 import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
-import { createGearIcon } from './ui/icons';
+import {
+  renderHeaderActions,
+  type HeaderActionsHandle,
+} from './ui/headerActions';
 import { renderMenu } from './ui/menuView';
 import { renderPantry } from './ui/pantryView';
 import { renderRandomPick } from './ui/randomPick';
@@ -100,36 +104,15 @@ if (app) {
   const heading = document.createElement('h1');
   heading.textContent = appTitle();
 
-  const settingsTrigger = document.createElement('button');
-  settingsTrigger.type = 'button';
-  settingsTrigger.className = 'settings-trigger';
-  settingsTrigger.setAttribute('aria-label', 'Ustawienia');
-  settingsTrigger.setAttribute('aria-haspopup', 'dialog');
-  settingsTrigger.append(createGearIcon());
+  const headerActionsContainer = document.createElement('div');
+  headerActionsContainer.className = 'header-actions-container';
 
-  header.append(heading, settingsTrigger);
-
-  const addDishAction = document.createElement('div');
-  addDishAction.className = 'add-dish-action';
-
-  const addDishTrigger = document.createElement('button');
-  addDishTrigger.type = 'button';
-  addDishTrigger.className = 'add-dish-trigger';
-  addDishTrigger.setAttribute('aria-haspopup', 'dialog');
-
-  const addDishPlus = document.createElement('span');
-  addDishPlus.className = 'add-dish-trigger-icon';
-  addDishPlus.setAttribute('aria-hidden', 'true');
-  addDishPlus.textContent = '+';
-
-  addDishTrigger.append(addDishPlus, document.createTextNode(' Dodaj danie'));
+  header.append(heading, headerActionsContainer);
 
   const addDishStatus = document.createElement('p');
   addDishStatus.className = 'form-status add-dish-status';
   addDishStatus.setAttribute('role', 'status');
   addDishStatus.hidden = true;
-
-  addDishAction.append(addDishTrigger, addDishStatus);
 
   const controls = document.createElement('section');
   controls.className = 'menu-controls';
@@ -178,6 +161,8 @@ if (app) {
   let bought = keepListed(initialShopping.bought, initialSplit.toBuy);
   let shoppingNeedsBoughtSync = !sameStringList(initialShopping.bought, bought);
   let shoppingError: string | null = null;
+  let pantryError: string | null = null;
+  let headerActions: HeaderActionsHandle | null = null;
 
   let query = '';
   let onlyCanCook = false;
@@ -235,7 +220,14 @@ if (app) {
   shoppingAddTrigger.textContent = 'Dopisz do listy';
 
   shoppingActionContainer.append(shoppingAddTrigger);
-  shoppingSection.append(shoppingListContainer, shoppingActionContainer);
+  shoppingSection.append(shoppingActionContainer, shoppingListContainer);
+
+  const shoppingDialog = createDialog({
+    id: 'shopping-dialog',
+    title: 'Lista zakupów',
+    initialFocus: '.shopping-add-trigger',
+  });
+  shoppingDialog.body.append(shoppingSection);
 
   const pantrySection = document.createElement('section');
   pantrySection.className = 'pantry-section';
@@ -254,7 +246,14 @@ if (app) {
   pantryAddTrigger.textContent = 'Dopisz do domu';
 
   pantryActionContainer.append(pantryAddTrigger);
-  pantrySection.append(pantryListContainer, pantryActionContainer);
+  pantrySection.append(pantryActionContainer, pantryListContainer);
+
+  const pantryDialog = createDialog({
+    id: 'pantry-dialog',
+    title: 'Mam w domu',
+    initialFocus: '.pantry-add-trigger',
+  });
+  pantryDialog.body.append(pantrySection);
 
   const availabilityFilter = renderAvailabilityFilter(
     availabilityFilterContainer,
@@ -301,22 +300,60 @@ if (app) {
   };
 
   const updatePantry = () => {
-    renderPantry(pantryListContainer, pantry, {
-      onRemove: (key) => {
-        const nextPantry = removeFromPantry(pantry, key);
-        try {
-          savePantry(window.localStorage, nextPantry);
-        } catch {
-          return;
-        }
-        const beforeSplit = getSplitShoppingList();
-        pantry = nextPantry;
-        updatePantry();
-        syncAvailabilityFilter();
-        updateMenu();
-        syncShoppingAfterPantryChange(beforeSplit.toBuy);
+    renderPantry(
+      pantryListContainer,
+      pantry,
+      {
+        onRemove: (key) => {
+          const removeButtons = Array.from(
+            pantryListContainer.querySelectorAll<HTMLButtonElement>(
+              '.pantry-remove',
+            ),
+          );
+          const removedIndex = removeButtons.findIndex(
+            (button) => button.dataset.itemKey === key,
+          );
+
+          const nextPantry = removeFromPantry(pantry, key);
+          try {
+            savePantry(window.localStorage, nextPantry);
+          } catch {
+            pantryError = SAVE_PANTRY_ERROR_MESSAGE;
+            updatePantry();
+            const retryButton = Array.from(
+              pantryListContainer.querySelectorAll<HTMLButtonElement>(
+                '.pantry-remove',
+              ),
+            ).find((button) => button.dataset.itemKey === key);
+            (retryButton ?? pantryAddTrigger).focus();
+            return;
+          }
+          const beforeSplit = getSplitShoppingList();
+          pantry = nextPantry;
+          pantryError = null;
+          updatePantry();
+          syncAvailabilityFilter();
+          updateMenu();
+          syncShoppingAfterPantryChange(beforeSplit.toBuy);
+
+          const nextRemoveButtons = Array.from(
+            pantryListContainer.querySelectorAll<HTMLButtonElement>(
+              '.pantry-remove',
+            ),
+          );
+          if (nextRemoveButtons.length > 0) {
+            const targetIndex =
+              removedIndex >= 0
+                ? Math.min(removedIndex, nextRemoveButtons.length - 1)
+                : 0;
+            nextRemoveButtons[targetIndex].focus();
+          } else {
+            pantryAddTrigger.focus();
+          }
+        },
       },
-    });
+      { errorMessage: pantryError },
+    );
   };
 
   const getVisibleDishes = () => {
@@ -352,6 +389,17 @@ if (app) {
   const updateShoppingList = (
     split: { toBuy: ShoppingItem[]; atHome: ShoppingItem[] } = getSplitShoppingList(),
   ) => {
+    headerActions?.update(countToBuy(split.toBuy, bought));
+
+    const focusShoppingCheckbox = (key: string) => {
+      const targetCheckbox = Array.from(
+        shoppingListContainer.querySelectorAll<HTMLInputElement>(
+          '.shopping-list-checkbox',
+        ),
+      ).find((checkbox) => checkbox.dataset.itemKey === key);
+      (targetCheckbox ?? shoppingAddTrigger).focus();
+    };
+
     renderShoppingList(
       shoppingListContainer,
       split.toBuy,
@@ -373,20 +421,25 @@ if (app) {
           } catch {
             shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
             updateShoppingList(currentSplit);
+            focusShoppingCheckbox(key);
             return;
           }
           bought = nextBought;
           shoppingError = null;
           shoppingNeedsBoughtSync = false;
           updateShoppingList(currentSplit);
-          const targetCheckbox = Array.from(
-            shoppingListContainer.querySelectorAll<HTMLInputElement>(
-              '.shopping-list-checkbox',
-            ),
-          ).find((checkbox) => checkbox.dataset.itemKey === key);
-          targetCheckbox?.focus();
+          focusShoppingCheckbox(key);
         },
         onRemoveCustom: (key) => {
+          const removeButtons = Array.from(
+            shoppingListContainer.querySelectorAll<HTMLButtonElement>(
+              '.shopping-list-remove',
+            ),
+          );
+          const removedIndex = removeButtons.findIndex(
+            (button) => button.dataset.itemKey === key,
+          );
+
           const beforeSplit = getSplitShoppingList();
           const nextCustom = removeCustom(customItems, key);
           const nextSplit = getSplitShoppingList(
@@ -408,6 +461,12 @@ if (app) {
           } catch {
             shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
             updateShoppingList(beforeSplit);
+            const retryButton = Array.from(
+              shoppingListContainer.querySelectorAll<HTMLButtonElement>(
+                '.shopping-list-remove',
+              ),
+            ).find((button) => button.dataset.itemKey === key);
+            (retryButton ?? shoppingAddTrigger).focus();
             return;
           }
           customItems = nextCustom;
@@ -415,6 +474,21 @@ if (app) {
           shoppingError = null;
           shoppingNeedsBoughtSync = false;
           updateShoppingList(nextSplit);
+
+          const nextRemoveButtons = Array.from(
+            shoppingListContainer.querySelectorAll<HTMLButtonElement>(
+              '.shopping-list-remove',
+            ),
+          );
+          if (nextRemoveButtons.length > 0) {
+            const targetIndex =
+              removedIndex >= 0
+                ? Math.min(removedIndex, nextRemoveButtons.length - 1)
+                : 0;
+            nextRemoveButtons[targetIndex].focus();
+          } else {
+            shoppingAddTrigger.focus();
+          }
         },
         onClear: () => {
           if (!window.confirm(CLEAR_SHOPPING_CONFIRM_MESSAGE)) {
@@ -429,6 +503,10 @@ if (app) {
           } catch {
             shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
             updateShoppingList();
+            const clearButton = shoppingListContainer.querySelector<HTMLButtonElement>(
+              '.shopping-list-clear',
+            );
+            (clearButton ?? shoppingAddTrigger).focus();
             return;
           }
           selectedIds = [];
@@ -438,6 +516,7 @@ if (app) {
           shoppingNeedsBoughtSync = false;
           updateMenu();
           updateShoppingList({ toBuy: [], atHome: [] });
+          shoppingAddTrigger.focus();
         },
         onMoveBoughtToPantry: () => {
           const currentSplit = getSplitShoppingList();
@@ -466,11 +545,19 @@ if (app) {
             previousRawPantry = undefined;
           }
 
+          const focusMoveButtonOnError = () => {
+            const moveButton = shoppingListContainer.querySelector<HTMLButtonElement>(
+              '.shopping-list-move-to-pantry',
+            );
+            (moveButton ?? shoppingAddTrigger).focus();
+          };
+
           try {
             savePantry(window.localStorage, nextPantry);
           } catch {
             shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
             updateShoppingList(currentSplit);
+            focusMoveButtonOnError();
             return;
           }
 
@@ -497,18 +584,21 @@ if (app) {
             }
             shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
             updateShoppingList(currentSplit);
+            focusMoveButtonOnError();
             return;
           }
 
           pantry = nextPantry;
           customItems = nextCustom;
           bought = nextBought;
+          pantryError = null;
           shoppingError = null;
           shoppingNeedsBoughtSync = false;
           updatePantry();
           syncAvailabilityFilter();
           updateMenu();
           updateShoppingList();
+          shoppingAddTrigger.focus();
         },
       },
       {
@@ -627,6 +717,7 @@ if (app) {
         pantry = nextPantry;
         selectedIds = nextSelectedIds;
         bought = nextBought;
+        pantryError = null;
         shoppingError = null;
         shoppingNeedsBoughtSync = false;
         closeCookedPanel();
@@ -894,6 +985,7 @@ if (app) {
 
       const beforeSplit = getSplitShoppingList();
       pantry = result.pantry;
+      pantryError = null;
       updatePantry();
       syncAvailabilityFilter();
       updateMenu();
@@ -914,7 +1006,7 @@ if (app) {
     pantryCustomDialog.open();
   });
 
-  card.append(header, addDishAction, controls, menuList);
+  card.append(header, addDishStatus, controls, menuList);
 
   const addDishDialog = createDialog({
     id: 'add-dish-dialog',
@@ -936,12 +1028,6 @@ if (app) {
     addDishStatus.textContent = `Dodano danie: ${newDish.name}.`;
     addDishStatus.hidden = false;
     return null;
-  });
-
-  addDishTrigger.addEventListener('click', () => {
-    addDishStatus.textContent = '';
-    addDishStatus.hidden = true;
-    addDishDialog.open();
   });
 
   const settingsDialog = createDialog({
@@ -1064,6 +1150,7 @@ if (app) {
         editingId = null;
         editDraft = null;
         closeCookedPanel();
+        pantryError = null;
         shoppingError = null;
         shoppingNeedsBoughtSync = false;
         updatePantry();
@@ -1116,6 +1203,7 @@ if (app) {
       editingId = null;
       editDraft = null;
       closeCookedPanel();
+      pantryError = null;
       shoppingError = null;
       shoppingNeedsBoughtSync = false;
       updatePantry();
@@ -1129,16 +1217,41 @@ if (app) {
   settingsSections.append(themeSection, backupSection);
   settingsDialog.body.append(settingsSections);
 
-  settingsTrigger.addEventListener('click', () => {
-    backupPanel.clearStatus();
-    settingsDialog.open();
-  });
+  headerActions = renderHeaderActions(
+    headerActionsContainer,
+    countToBuy(initialSplit.toBuy, bought),
+    {
+      onAddDish: () => {
+        addDishStatus.textContent = '';
+        addDishStatus.hidden = true;
+        addDishDialog.open();
+      },
+      onOpenShopping: () => {
+        if (shoppingError !== null) {
+          shoppingError = null;
+          updateShoppingList();
+        }
+        shoppingDialog.open();
+      },
+      onOpenPantry: () => {
+        if (pantryError !== null) {
+          pantryError = null;
+          updatePantry();
+        }
+        pantryDialog.open();
+      },
+      onOpenSettings: () => {
+        backupPanel.clearStatus();
+        settingsDialog.open();
+      },
+    },
+  );
 
   page.append(
     card,
-    shoppingSection,
-    pantrySection,
     addDishDialog.element,
+    shoppingDialog.element,
+    pantryDialog.element,
     shoppingCustomDialog.element,
     pantryCustomDialog.element,
     settingsDialog.element,

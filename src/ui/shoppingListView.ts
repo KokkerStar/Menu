@@ -92,18 +92,10 @@ export function renderShoppingList(
   const atHome = options?.atHome ?? [];
   const errorMessage = options?.errorMessage ?? null;
 
-  const header = document.createElement('div');
-  header.className = 'shopping-list-header';
-
-  const heading = document.createElement('h2');
-  heading.className = 'shopping-list-heading';
-  heading.textContent = 'Lista zakupów';
-  header.append(heading);
-
   const hasCustom =
     items.some((item) => item.isCustom) || atHome.some((item) => item.isCustom);
 
-  if (selectedCount > 0 || hasCustom) {
+  const createClearButton = (): HTMLButtonElement => {
     const clearButton = document.createElement('button');
     clearButton.type = 'button';
     clearButton.className = 'shopping-list-clear';
@@ -111,12 +103,19 @@ export function renderShoppingList(
     clearButton.addEventListener('click', () => {
       handlers?.onClear();
     });
-    header.append(clearButton);
-  }
+    return clearButton;
+  };
 
-  const children: HTMLElement[] = [header];
+  const children: HTMLElement[] = [];
 
   if (items.length === 0) {
+    if (selectedCount > 0 || hasCustom) {
+      const header = document.createElement('div');
+      header.className = 'shopping-list-header shopping-list-header--actions-only';
+      header.append(createClearButton());
+      children.push(header);
+    }
+
     const empty = document.createElement('p');
     empty.className = 'shopping-list-empty';
     empty.textContent =
@@ -142,6 +141,9 @@ export function renderShoppingList(
   const boughtSet = new Set(bought);
   const boughtCount = items.filter((item) => boughtSet.has(item.key)).length;
 
+  const header = document.createElement('div');
+  header.className = 'shopping-list-header';
+
   const meta = document.createElement('div');
   meta.className = 'shopping-list-meta';
 
@@ -157,6 +159,11 @@ export function renderShoppingList(
   progress.textContent = `Kupione: ${boughtCount} z ${items.length}`;
 
   meta.append(progress);
+  header.append(meta);
+
+  if (selectedCount > 0 || hasCustom) {
+    header.append(createClearButton());
+  }
 
   const list = document.createElement('ul');
   list.className = 'shopping-list-items';
@@ -189,6 +196,7 @@ export function renderShoppingList(
       removeButton.type = 'button';
       removeButton.className = 'shopping-list-remove';
       removeButton.textContent = 'Usuń';
+      removeButton.dataset.itemKey = item.key;
       removeButton.setAttribute('aria-label', `Usuń z listy: ${item.label}`);
       removeButton.addEventListener('click', () => {
         handlers?.onRemoveCustom(item.key);
@@ -199,7 +207,7 @@ export function renderShoppingList(
     list.append(li);
   }
 
-  children.push(meta, list);
+  children.push(header, list);
 
   if (boughtCount > 0) {
     const moveButton = document.createElement('button');

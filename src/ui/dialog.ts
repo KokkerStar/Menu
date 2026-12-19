@@ -11,6 +11,56 @@ export type DialogInstance = {
   close: () => void;
 };
 
+const openDialogStack: DialogInstance[] = [];
+let keydownAttached = false;
+
+function pruneClosedDialogs(): void {
+  for (let i = openDialogStack.length - 1; i >= 0; i -= 1) {
+    const entry = openDialogStack[i];
+    if (!entry.element.open || !entry.element.isConnected) {
+      openDialogStack.splice(i, 1);
+    }
+  }
+  if (openDialogStack.length === 0 && keydownAttached) {
+    document.removeEventListener('keydown', handleDocumentKeyDown);
+    keydownAttached = false;
+  }
+}
+
+function handleDocumentKeyDown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented) {
+    return;
+  }
+  pruneClosedDialogs();
+  const top = openDialogStack[openDialogStack.length - 1];
+  if (!top) {
+    return;
+  }
+  event.preventDefault();
+  top.close();
+}
+
+function registerOpenDialog(instance: DialogInstance): void {
+  pruneClosedDialogs();
+  const existingIndex = openDialogStack.indexOf(instance);
+  if (existingIndex !== -1) {
+    openDialogStack.splice(existingIndex, 1);
+  }
+  openDialogStack.push(instance);
+  if (!keydownAttached) {
+    document.addEventListener('keydown', handleDocumentKeyDown);
+    keydownAttached = true;
+  }
+}
+
+function unregisterOpenDialog(instance: DialogInstance): void {
+  const existingIndex = openDialogStack.indexOf(instance);
+  if (existingIndex !== -1) {
+    openDialogStack.splice(existingIndex, 1);
+  }
+  pruneClosedDialogs();
+}
+
 export function createDialog(options: DialogOptions): DialogInstance {
   const element = document.createElement('dialog');
   element.id = options.id;
@@ -52,6 +102,7 @@ export function createDialog(options: DialogOptions): DialogInstance {
     if (element.open) {
       element.close();
     }
+    unregisterOpenDialog(instance);
   };
 
   const open = (): void => {
@@ -59,21 +110,39 @@ export function createDialog(options: DialogOptions): DialogInstance {
     releasedOnBackdrop = false;
     if (!element.open) {
       element.showModal();
+      registerOpenDialog(instance);
+    } else if (!openDialogStack.includes(instance)) {
+      registerOpenDialog(instance);
     }
     if (options.initialFocus) {
       body.querySelector<HTMLElement>(options.initialFocus)?.focus();
     }
   };
 
+  const instance: DialogInstance = {
+    element,
+    body,
+    open,
+    close,
+  };
+
+  const isTopOpenDialog = (): boolean => {
+    pruneClosedDialogs();
+    return (
+      openDialogStack.length > 0 &&
+      openDialogStack[openDialogStack.length - 1] === instance
+    );
+  };
+
   closeButton.addEventListener('click', close);
 
   const handlePressStart = (event: Event): void => {
-    pressedOnBackdrop = event.target === element;
+    pressedOnBackdrop = event.target === element && isTopOpenDialog();
     releasedOnBackdrop = pressedOnBackdrop;
   };
 
   const handlePressEnd = (event: Event): void => {
-    releasedOnBackdrop = event.target === element;
+    releasedOnBackdrop = event.target === element && isTopOpenDialog();
   };
 
   element.addEventListener('pointerdown', handlePressStart);
@@ -83,7 +152,10 @@ export function createDialog(options: DialogOptions): DialogInstance {
 
   element.addEventListener('click', (event) => {
     const shouldClose =
-      event.target === element && pressedOnBackdrop && releasedOnBackdrop;
+      event.target === element &&
+      pressedOnBackdrop &&
+      releasedOnBackdrop &&
+      isTopOpenDialog();
     pressedOnBackdrop = false;
     releasedOnBackdrop = false;
     if (shouldClose) {
@@ -92,14 +164,13 @@ export function createDialog(options: DialogOptions): DialogInstance {
   });
 
   element.addEventListener('close', () => {
+    if (element.open) {
+      return;
+    }
     pressedOnBackdrop = false;
     releasedOnBackdrop = false;
+    unregisterOpenDialog(instance);
   });
 
-  return {
-    element,
-    body,
-    open,
-    close,
-  };
+  return instance;
 }

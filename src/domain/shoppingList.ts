@@ -264,3 +264,19 @@ export function dropChangedBought(
 
   return bought.filter((key) => !changedKeys.has(key));
 }
+
+export function countToBuy(
+  toBuy: ShoppingItem[],
+  bought: string[],
+): number {
+  const boughtSet = new Set(bought);
+  let count = 0;
+
+  for (const item of toBuy) {
+    if (!boughtSet.has(item.key)) {
+      count += 1;
+    }
+  }
+
+  return count;
+}
