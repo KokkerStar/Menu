@@ -146,3 +146,38 @@ export function canCook(dish: Dish, keys: Set<string>): boolean {
 
   return hasIngredient;
 }
+
+export type PantryDishItem = {
+  key: string;
+  label: string;
+};
+
+export function pantryItemsForDish(
+  dish: Dish,
+  pantry: string[],
+): PantryDishItem[] {
+  const pantryByKey = new Map<string, string>();
+  for (const entry of pantry) {
+    const key = ingredientKey(entry);
+    if (key.length > 0 && !pantryByKey.has(key)) {
+      pantryByKey.set(key, entry);
+    }
+  }
+
+  const items: PantryDishItem[] = [];
+  const seen = new Set<string>();
+
+  for (const rawIngredient of dish.ingredients) {
+    const key = ingredientKey(rawIngredient);
+    if (key.length === 0 || seen.has(key)) {
+      continue;
+    }
+    const label = pantryByKey.get(key);
+    if (label !== undefined) {
+      seen.add(key);
+      items.push({ key, label });
+    }
+  }
+
+  return items;
+}
