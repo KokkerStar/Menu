@@ -15,7 +15,7 @@ describe('renderShoppingList', () => {
 
     expect(container.querySelector('h2')?.textContent).toBe('Lista zakupów');
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
-      'Zaznacz dania na karcie albo dopisz coś poniżej.',
+      'Zaznacz dania na karcie albo kliknij „Dopisz do listy”.',
     );
     expect(container.querySelector('.shopping-list-clear')).toBeNull();
     expect(container.querySelector('.shopping-list-summary')).toBeNull();
@@ -299,7 +299,7 @@ describe('renderShoppingList', () => {
     expect(container.querySelector('ul')).toBeNull();
     expect(container.querySelector('.shopping-list-clear')).toBeNull();
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
-      'Zaznacz dania na karcie albo dopisz coś poniżej.',
+      'Zaznacz dania na karcie albo kliknij „Dopisz do listy”.',
     );
   });
 

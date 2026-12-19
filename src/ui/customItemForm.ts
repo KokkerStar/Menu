@@ -6,6 +6,10 @@ export type CustomItemFormOptions = {
   suggestions?: () => string[];
 };
 
+export type CustomItemFormHandle = {
+  clearStatus: () => void;
+};
+
 const DEFAULT_INPUT_ID = 'custom-item-input';
 const DEFAULT_LABEL = 'Dopisz do listy';
 const DEFAULT_PLACEHOLDER = 'np. kawa, woda 6 szt.';
@@ -15,7 +19,7 @@ export function renderCustomItemForm(
   container: HTMLElement,
   onAdd: (text: string) => string | null,
   options?: CustomItemFormOptions,
-): void {
+): CustomItemFormHandle {
   const inputId = options?.inputId ?? DEFAULT_INPUT_ID;
   const labelText = options?.label ?? DEFAULT_LABEL;
   const placeholder = options?.placeholder ?? DEFAULT_PLACEHOLDER;
@@ -74,11 +78,26 @@ export function renderCustomItemForm(
   errorMessage.setAttribute('role', 'alert');
   errorMessage.hidden = true;
 
+  const statusMessage = document.createElement('p');
+  statusMessage.className = 'form-status custom-item-status';
+  statusMessage.setAttribute('role', 'status');
+  statusMessage.hidden = true;
+
+  const clearStatus = (): void => {
+    statusMessage.textContent = '';
+    statusMessage.hidden = true;
+  };
+
+  input.addEventListener('input', clearStatus);
+
   form.addEventListener('submit', (event) => {
     event.preventDefault();
 
-    const error = onAdd(input.value);
+    const rawValue = input.value;
+    const trimmedValue = rawValue.trim();
+    const error = onAdd(rawValue);
     if (error !== null) {
+      clearStatus();
       errorMessage.textContent = error;
       errorMessage.hidden = false;
       input.setAttribute('aria-invalid', 'true');
@@ -89,8 +108,16 @@ export function renderCustomItemForm(
     errorMessage.hidden = true;
     input.removeAttribute('aria-invalid');
     input.value = '';
+    if (trimmedValue.length > 0) {
+      statusMessage.textContent = `Dopisano: ${trimmedValue}.`;
+      statusMessage.hidden = false;
+    } else {
+      clearStatus();
+    }
     input.focus();
   });
 
-  container.replaceChildren(form, errorMessage);
+  container.replaceChildren(form, errorMessage, statusMessage);
+
+  return { clearStatus };
 }

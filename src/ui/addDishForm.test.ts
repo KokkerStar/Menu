@@ -17,9 +17,11 @@ function submitForm(container: HTMLElement): void {
 }
 
 describe('renderAddDishForm', () => {
-  it('renders labeled name input, ingredients textarea, and submit button', () => {
+  it('renders labeled name input, ingredients textarea, and submit button without its own heading', () => {
     const container = document.createElement('div');
-    renderAddDishForm(container, vi.fn());
+    renderAddDishForm(container, vi.fn(() => null));
+
+    expect(container.querySelector('h2')).toBeNull();
 
     const labels = Array.from(container.querySelectorAll('label'));
     const nameLabel = labels.find((label) => label.textContent === 'Nazwa dania');
@@ -43,7 +45,7 @@ describe('renderAddDishForm', () => {
 
   it('renders quantity hint below ingredients textarea linked via aria-describedby', () => {
     const container = document.createElement('div');
-    renderAddDishForm(container, vi.fn());
+    renderAddDishForm(container, vi.fn(() => null));
 
     const ingredientsInput = container.querySelector<HTMLTextAreaElement>(
       '#dish-ingredients-input',
@@ -63,7 +65,7 @@ describe('renderAddDishForm', () => {
 
   it('calls onAdd with the created dish and clears the form on valid submit', () => {
     const container = document.createElement('div');
-    const onAdd = vi.fn<(dish: Dish) => void>();
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
     renderAddDishForm(container, onAdd);
 
     const nameInput = container.querySelector<HTMLInputElement>('input');
@@ -89,7 +91,7 @@ describe('renderAddDishForm', () => {
 
   it('allows adding a dish with empty ingredients', () => {
     const container = document.createElement('div');
-    const onAdd = vi.fn<(dish: Dish) => void>();
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
     renderAddDishForm(container, onAdd);
 
     const nameInput = container.querySelector<HTMLInputElement>('input');
@@ -104,7 +106,7 @@ describe('renderAddDishForm', () => {
 
   it('shows validation error below the form and does not call onAdd when name is empty', () => {
     const container = document.createElement('div');
-    const onAdd = vi.fn<(dish: Dish) => void>();
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
     renderAddDishForm(container, onAdd);
 
     const nameInput = container.querySelector<HTMLInputElement>('input');
@@ -126,7 +128,7 @@ describe('renderAddDishForm', () => {
 
   it('clears the validation error after a subsequent valid submit', () => {
     const container = document.createElement('div');
-    const onAdd = vi.fn<(dish: Dish) => void>();
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
     renderAddDishForm(container, onAdd);
 
     submitForm(container);
@@ -143,11 +145,46 @@ describe('renderAddDishForm', () => {
     expect(error?.hidden).toBe(true);
   });
 
+  it('shows error and preserves field values when onAdd returns an error message', () => {
+    const container = document.createElement('div');
+    const onAdd = vi
+      .fn<(dish: Dish) => string | null>()
+      .mockReturnValueOnce('<b>Nie udało się zapisać danych w przeglądarce.</b>')
+      .mockReturnValueOnce(null);
+    renderAddDishForm(container, onAdd);
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput =
+      container.querySelector<HTMLTextAreaElement>('textarea');
+    nameInput!.value = 'Zupa pomidorowa';
+    ingredientsInput!.value = 'pomidory, ryż';
+
+    submitForm(container);
+
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    const error = container.querySelector<HTMLElement>('.form-error');
+    expect(error?.hidden).toBe(false);
+    expect(error?.textContent).toBe(
+      '<b>Nie udało się zapisać danych w przeglądarce.</b>',
+    );
+    expect(error?.querySelector('b')).toBeNull();
+    expect(nameInput!.value).toBe('Zupa pomidorowa');
+    expect(ingredientsInput!.value).toBe('pomidory, ryż');
+
+    submitForm(container);
+
+    expect(onAdd).toHaveBeenCalledTimes(2);
+    expect(error?.hidden).toBe(true);
+    expect(error?.textContent).toBe('');
+    expect(nameInput!.value).toBe('');
+    expect(ingredientsInput!.value).toBe('');
+  });
+
   it('adds a dish when crypto.randomUUID is unavailable', () => {
     vi.stubGlobal('crypto', {});
 
     const container = document.createElement('div');
-    const onAdd = vi.fn<(dish: Dish) => void>();
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
     renderAddDishForm(container, onAdd);
 
     const nameInput = container.querySelector<HTMLInputElement>('input');
