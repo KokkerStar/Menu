@@ -4,6 +4,11 @@ import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import {
+  addToPantry,
+  knownIngredientNames,
+  removeFromPantry,
+} from './domain/pantry';
+import {
   addCustom,
   buildShoppingList,
   dropChangedBought,
@@ -15,6 +20,7 @@ import {
   type ShoppingItem,
 } from './domain/shoppingList';
 import { loadDishes, saveDishes } from './storage/dishStorage';
+import { loadPantry, savePantry } from './storage/pantryStorage';
 import { loadShopping, saveShopping } from './storage/shoppingStorage';
 import { renderAddDishForm } from './ui/addDishForm';
 import { renderBackupPanel } from './ui/backupPanel';
@@ -22,6 +28,7 @@ import { renderCustomItemForm } from './ui/customItemForm';
 import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
 import { renderMenu } from './ui/menuView';
+import { renderPantry } from './ui/pantryView';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
 import { renderShoppingList } from './ui/shoppingListView';
@@ -29,6 +36,7 @@ import { renderShoppingList } from './ui/shoppingListView';
 const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
 const SAVE_BACKUP_ERROR_MESSAGE = 'Nie udało się zapisać dań w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
+const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const CLEAR_SHOPPING_CONFIRM_MESSAGE =
   'Wyczyścić całą listę zakupów, razem z dopisanymi rzeczami? Dania na karcie zostaną.';
 
@@ -61,6 +69,7 @@ if (app) {
   menuList.setAttribute('aria-label', 'Lista dań');
 
   let dishes = loadDishes(window.localStorage);
+  let pantry = loadPantry(window.localStorage);
   const initialShopping = loadShopping(window.localStorage);
   let selectedIds = keepExisting(initialShopping.dishIds, dishes);
   let customItems = initialShopping.custom;
@@ -82,6 +91,33 @@ if (app) {
   customItemFormContainer.className = 'custom-item-form-container';
 
   shoppingSection.append(shoppingListContainer, customItemFormContainer);
+
+  const pantrySection = document.createElement('section');
+  pantrySection.className = 'pantry-section';
+  pantrySection.setAttribute('aria-label', 'Mam w domu');
+
+  const pantryListContainer = document.createElement('div');
+  pantryListContainer.className = 'pantry-list-container';
+
+  const pantryFormContainer = document.createElement('div');
+  pantryFormContainer.className = 'pantry-form-container';
+
+  pantrySection.append(pantryListContainer, pantryFormContainer);
+
+  const updatePantry = () => {
+    renderPantry(pantryListContainer, pantry, {
+      onRemove: (key) => {
+        const nextPantry = removeFromPantry(pantry, key);
+        try {
+          savePantry(window.localStorage, nextPantry);
+        } catch {
+          return;
+        }
+        pantry = nextPantry;
+        updatePantry();
+      },
+    });
+  };
 
   const getVisibleDishes = () => filterDishes(dishes, query);
 
@@ -283,6 +319,35 @@ if (app) {
     return null;
   });
 
+  updatePantry();
+
+  renderCustomItemForm(
+    pantryFormContainer,
+    (text) => {
+      const result = addToPantry(pantry, text);
+      if ('error' in result) {
+        return result.error;
+      }
+
+      try {
+        savePantry(window.localStorage, result.pantry);
+      } catch {
+        return SAVE_PANTRY_ERROR_MESSAGE;
+      }
+
+      pantry = result.pantry;
+      updatePantry();
+      return null;
+    },
+    {
+      inputId: 'pantry-item-input',
+      label: 'Dopisz do domu',
+      placeholder: 'np. jajka, mąka, ryż',
+      buttonText: 'Dopisz',
+      suggestions: () => knownIngredientNames(dishes),
+    },
+  );
+
   card.append(header, controls, menuList);
 
   const addDishSection = document.createElement('section');
@@ -343,6 +408,12 @@ if (app) {
     },
   });
 
-  page.append(card, shoppingSection, addDishSection, backupSection);
+  page.append(
+    card,
+    shoppingSection,
+    pantrySection,
+    addDishSection,
+    backupSection,
+  );
   app.replaceChildren(page);
 }

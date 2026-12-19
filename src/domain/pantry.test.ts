@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import type { Dish } from './dish';
+import {
+  addToPantry,
+  knownIngredientNames,
+  pantryKeys,
+  removeFromPantry,
+} from './pantry';
+
+describe('addToPantry', () => {
+  it('adds comma- and newline-separated items preserving quantities and decimal commas', () => {
+    const initial: string[] = [];
+    const result = addToPantry(initial, 'jajka, mąka 500 g\nryż 1,5 kg');
+
+    expect(result).toEqual({
+      pantry: ['jajka', 'mąka 500 g', 'ryż 1,5 kg'],
+    });
+    expect(initial).toEqual([]);
+  });
+
+  it('returns Polish error on empty or whitespace/separator-only text without mutating input', () => {
+    const initial = ['jajka'];
+
+    expect(addToPantry(initial, '')).toEqual({
+      error: 'Wpisz, co masz w domu.',
+    });
+    expect(addToPantry(initial, '   , \n ,  ')).toEqual({
+      error: 'Wpisz, co masz w domu.',
+    });
+    expect(initial).toEqual(['jajka']);
+  });
+
+  it('replaces existing item with same ingredientKey in place and appends new items at the end', () => {
+    const initial = ['jajka', 'mąka 500 g', 'ryż'];
+    const result = addToPantry(initial, 'Mąka 1 kg, mleko 2 l');
+
+    expect(result).toEqual({
+      pantry: ['jajka', 'Mąka 1 kg', 'ryż', 'mleko 2 l'],
+    });
+    expect(initial).toEqual(['jajka', 'mąka 500 g', 'ryż']);
+  });
+
+  it('deduplicates repeated items in a single input with last entry winning', () => {
+    const result = addToPantry([], 'mąka 500 g, jajka, mąka 1 kg');
+
+    expect(result).toEqual({
+      pantry: ['mąka 1 kg', 'jajka'],
+    });
+  });
+
+  it('replaces in place when a repeated item in input also matches existing pantry entry', () => {
+    const initial = ['ryż', 'mąka 500 g', 'sól'];
+    const result = addToPantry(initial, 'mąka 750 g, mleko, Mąka 2 kg');
+
+    expect(result).toEqual({
+      pantry: ['ryż', 'Mąka 2 kg', 'sól', 'mleko'],
+    });
+    expect(initial).toEqual(['ryż', 'mąka 500 g', 'sól']);
+  });
+});
+
+describe('removeFromPantry', () => {
+  it('removes item matching the given key without mutating input', () => {
+    const initial = ['jajka', 'mąka 500 g', 'ryż'];
+    const result = removeFromPantry(initial, 'mąka');
+
+    expect(result).toEqual(['jajka', 'ryż']);
+    expect(initial).toEqual(['jajka', 'mąka 500 g', 'ryż']);
+  });
+
+  it('does not re-parse an already computed key through ingredientKey', () => {
+    const initial = ['ser 2 3', 'jajka'];
+
+    expect(removeFromPantry(initial, 'ser 2')).toEqual(['jajka']);
+    expect(removeFromPantry(initial, 'ser')).toEqual(['ser 2 3', 'jajka']);
+  });
+
+  it('returns a copy with all items when key is not present', () => {
+    const initial = ['jajka', 'ryż'];
+    const result = removeFromPantry(initial, 'mleko');
+
+    expect(result).toEqual(['jajka', 'ryż']);
+    expect(result).not.toBe(initial);
+  });
+});
+
+describe('pantryKeys', () => {
+  it('returns a Set of normalized ingredient keys without mutating input', () => {
+    const initial = ['Jajka 6 szt.', 'mąka 500 g', '  Sól  ', 'mąka 1 kg'];
+    const keys = pantryKeys(initial);
+
+    expect(keys).toEqual(new Set(['jajka', 'mąka', 'sól']));
+    expect(initial).toEqual(['Jajka 6 szt.', 'mąka 500 g', '  Sól  ', 'mąka 1 kg']);
+  });
+
+  it('returns an empty Set for empty pantry and ignores blank entries', () => {
+    expect(pantryKeys([])).toEqual(new Set());
+    expect(pantryKeys(['   ', ''])).toEqual(new Set());
+  });
+});
+
+describe('knownIngredientNames', () => {
+  it('returns unique ingredient names without quantities, sorted alphabetically with pl locale', () => {
+    const dishes: Dish[] = [
+      {
+        id: '1',
+        name: 'Naleśniki',
+        ingredients: ['Mąka 500 g', 'jajka 4 szt.', 'śmietana 200 ml'],
+      },
+      {
+        id: '2',
+        name: 'Zupa',
+        ingredients: ['mąka 1 kg', 'sól', '2 ząbki czosnku', '  ', 'cebula'],
+      },
+    ];
+
+    expect(knownIngredientNames(dishes)).toEqual([
+      'cebula',
+      'czosnku',
+      'jajka',
+      'Mąka',
+      'sól',
+      'śmietana',
+    ]);
+  });
+
+  it('does not mutate input dishes and preserves names with trailing numbers that are part of name', () => {
+    const dishes: Dish[] = [
+      {
+        id: '1',
+        name: 'Ciasto',
+        ingredients: ['mąka typ 450', 'ser 2 3'],
+      },
+    ];
+
+    expect(knownIngredientNames(dishes)).toEqual(['mąka typ 450', 'ser 2']);
+    expect(dishes[0].ingredients).toEqual(['mąka typ 450', 'ser 2 3']);
+  });
+
+  it('returns empty array when there are no dishes or no ingredients', () => {
+    expect(knownIngredientNames([])).toEqual([]);
+    expect(
+      knownIngredientNames([{ id: '1', name: 'Puste', ingredients: [] }]),
+    ).toEqual([]);
+  });
+});

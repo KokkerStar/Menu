@@ -102,4 +102,66 @@ describe('renderCustomItemForm', () => {
     expect(error?.textContent).toBe('');
     expect(input!.value).toBe('');
   });
+
+  it('does not render datalist or list attribute when suggestions option is omitted', () => {
+    const container = document.createElement('div');
+    renderCustomItemForm(container, vi.fn(() => null));
+
+    const input = container.querySelector<HTMLInputElement>('input');
+    expect(input?.getAttribute('list')).toBeNull();
+    expect(container.querySelector('datalist')).toBeNull();
+  });
+
+  it('supports custom texts, unique ids, and datalist refreshed on focus', () => {
+    const shoppingContainer = document.createElement('div');
+    const pantryContainer = document.createElement('div');
+    let currentSuggestions = ['jajka', 'mąka'];
+    const suggestions = vi.fn(() => currentSuggestions);
+
+    renderCustomItemForm(shoppingContainer, vi.fn(() => null));
+    renderCustomItemForm(pantryContainer, vi.fn(() => null), {
+      inputId: 'pantry-item-input',
+      label: 'Dopisz do domu',
+      placeholder: 'np. jajka, mąka, ryż',
+      buttonText: 'Dodaj',
+      suggestions,
+    });
+
+    const shoppingInput =
+      shoppingContainer.querySelector<HTMLInputElement>('input');
+    const pantryLabel = pantryContainer.querySelector('label');
+    const pantryInput =
+      pantryContainer.querySelector<HTMLInputElement>('#pantry-item-input');
+    const pantryButton = pantryContainer.querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    );
+    const datalist = pantryContainer.querySelector('datalist');
+
+    expect(pantryLabel?.textContent).toBe('Dopisz do domu');
+    expect(pantryLabel?.htmlFor).toBe('pantry-item-input');
+    expect(pantryInput?.id).toBe('pantry-item-input');
+    expect(pantryInput?.id).not.toBe(shoppingInput?.id);
+    expect(pantryInput?.placeholder).toBe('np. jajka, mąka, ryż');
+    expect(pantryButton?.textContent).toBe('Dodaj');
+
+    expect(datalist).not.toBeNull();
+    expect(datalist?.id).toBe('pantry-item-input-suggestions');
+    expect(pantryInput?.getAttribute('list')).toBe(datalist?.id);
+
+    const initialValues = Array.from(
+      datalist!.querySelectorAll('option'),
+      (option) => option.value,
+    );
+    expect(initialValues).toEqual(['jajka', 'mąka']);
+
+    currentSuggestions = ['cebula', '<b>ryż</b>'];
+    pantryInput!.dispatchEvent(new Event('focus'));
+
+    const updatedOptions = Array.from(datalist!.querySelectorAll('option'));
+    expect(updatedOptions.map((option) => option.value)).toEqual([
+      'cebula',
+      '<b>ryż</b>',
+    ]);
+    expect(datalist?.querySelector('b')).toBeNull();
+  });
 });
