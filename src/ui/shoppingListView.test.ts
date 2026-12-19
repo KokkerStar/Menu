@@ -55,12 +55,14 @@ describe('renderShoppingList', () => {
       {
         key: 'papier toaletowy',
         label: 'papier toaletowy',
+        amountText: '',
         dishNames: [],
         isCustom: true,
       },
       {
         key: 'kawa',
         label: 'kawa',
+        amountText: '250 g',
         dishNames: [],
         isCustom: true,
       },
@@ -83,6 +85,10 @@ describe('renderShoppingList', () => {
     const listItems = container.querySelectorAll('ul > li');
     expect(listItems).toHaveLength(2);
     expect(listItems[0].querySelector('.shopping-list-dishes')).toBeNull();
+    expect(listItems[0].querySelector('.shopping-list-amount')).toBeNull();
+    expect(listItems[1].querySelector('.shopping-list-amount')?.textContent).toBe(
+      '250 g',
+    );
 
     const removeButton = listItems[0].querySelector<HTMLButtonElement>(
       '.shopping-list-remove',
@@ -99,24 +105,27 @@ describe('renderShoppingList', () => {
     expect(onRemoveCustom).toHaveBeenCalledWith('papier toaletowy');
   });
 
-  it('renders selected count, bought counter, clear button, and checkboxes in labels keeping item order', () => {
+  it('renders selected count, bought counter, clear button, amounts, and checkboxes in labels keeping item order', () => {
     const container = document.createElement('div');
     const items: ShoppingItem[] = [
       {
         key: 'jajka',
         label: 'jajka',
+        amountText: '5 szt.',
         dishNames: ['Jajecznica na maśle', 'Naleśniki z serem'],
         isCustom: false,
       },
       {
         key: 'masło',
         label: 'masło',
+        amountText: '',
         dishNames: ['Jajecznica na maśle'],
         isCustom: true,
       },
       {
         key: 'mleko',
         label: 'mleko',
+        amountText: '250 ml + 1 szklanka',
         dishNames: ['Naleśniki z serem'],
         isCustom: false,
       },
@@ -159,12 +168,14 @@ describe('renderShoppingList', () => {
     const firstCheckbox = firstLabel?.querySelector<HTMLInputElement>(
       'input[type="checkbox"]',
     );
+    const firstIngredient = firstLabel?.querySelector('.shopping-list-ingredient');
+    const firstAmount = firstLabel?.querySelector('.shopping-list-amount');
     expect(firstLabel).not.toBeNull();
     expect(firstCheckbox?.checked).toBe(true);
     expect(firstCheckbox?.dataset.itemKey).toBe('jajka');
-    expect(
-      firstLabel?.querySelector('.shopping-list-ingredient')?.textContent,
-    ).toBe('jajka');
+    expect(firstIngredient?.textContent).toBe('jajka');
+    expect(firstAmount?.textContent).toBe('5 szt.');
+    expect(firstIngredient?.nextElementSibling).toBe(firstAmount);
     expect(firstLabel?.querySelector('.shopping-list-dishes')?.textContent).toBe(
       'Jajecznica na maśle, Naleśniki z serem',
     );
@@ -176,17 +187,36 @@ describe('renderShoppingList', () => {
     expect(
       listItems[1].querySelector('.shopping-list-ingredient')?.textContent,
     ).toBe('masło');
+    expect(listItems[1].querySelector('.shopping-list-amount')).toBeNull();
     expect(listItems[1].querySelector('.shopping-list-dishes')?.textContent).toBe(
       'Jajecznica na maśle',
     );
+
+    const thirdIngredient = listItems[2].querySelector('.shopping-list-ingredient');
+    const thirdAmount = listItems[2].querySelector('.shopping-list-amount');
+    expect(thirdIngredient?.textContent).toBe('mleko');
+    expect(thirdAmount?.textContent).toBe('250 ml + 1 szklanka');
+    expect(thirdIngredient?.nextElementSibling).toBe(thirdAmount);
   });
 
   it('calls onToggleBought with item key and new checked state on checkbox change', () => {
     const container = document.createElement('div');
     const onToggleBought = vi.fn();
     const items: ShoppingItem[] = [
-      { key: 'jajka', label: 'jajka', dishNames: ['Jajecznica'], isCustom: false },
-      { key: 'masło', label: 'masło', dishNames: ['Jajecznica'], isCustom: false },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
+      {
+        key: 'masło',
+        label: 'masło',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
     ];
 
     renderShoppingList(container, items, 1, ['masło'], {
@@ -213,7 +243,7 @@ describe('renderShoppingList', () => {
     const onToggleBought = vi.fn();
     const onRemoveCustom = vi.fn();
     const items: ShoppingItem[] = [
-      { key: 'kawa', label: 'kawa', dishNames: [], isCustom: true },
+      { key: 'kawa', label: 'kawa', amountText: '', dishNames: [], isCustom: true },
     ];
 
     renderShoppingList(container, items, 0, [], {
@@ -232,7 +262,13 @@ describe('renderShoppingList', () => {
     const container = document.createElement('div');
     const onClear = vi.fn();
     const items: ShoppingItem[] = [
-      { key: 'sól', label: 'sól', dishNames: ['Jajecznica'], isCustom: false },
+      {
+        key: 'sól',
+        label: 'sól',
+        amountText: '',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
     ];
 
     renderShoppingList(container, items, 1, [], {
@@ -248,7 +284,13 @@ describe('renderShoppingList', () => {
   it('replaces previous content when rendered again', () => {
     const container = document.createElement('div');
     const items: ShoppingItem[] = [
-      { key: 'sól', label: 'sól', dishNames: ['Jajecznica'], isCustom: false },
+      {
+        key: 'sól',
+        label: 'sól',
+        amountText: '1 łyżeczka',
+        dishNames: ['Jajecznica'],
+        isCustom: false,
+      },
     ];
 
     renderShoppingList(container, items, 1, ['sól']);
@@ -267,6 +309,7 @@ describe('renderShoppingList', () => {
       {
         key: '<b>sól</b>',
         label: '<b>sól</b>',
+        amountText: '<i>500 g</i>',
         dishNames: ['<img src=x onerror=alert(1)>'],
         isCustom: true,
       },
@@ -275,9 +318,13 @@ describe('renderShoppingList', () => {
     renderShoppingList(container, items, 1, []);
 
     expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('i')).toBeNull();
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('.shopping-list-ingredient')?.textContent).toBe(
       '<b>sól</b>',
+    );
+    expect(container.querySelector('.shopping-list-amount')?.textContent).toBe(
+      '<i>500 g</i>',
     );
     expect(container.querySelector('.shopping-list-dishes')?.textContent).toBe(
       '<img src=x onerror=alert(1)>',

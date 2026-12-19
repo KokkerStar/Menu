@@ -521,12 +521,24 @@ h1 {
   min-width: 0;
 }
 
+.shopping-list-main {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .shopping-list-ingredient {
   font-size: 1rem;
   font-weight: 500;
   color: var(--text-primary);
   overflow-wrap: break-word;
   min-width: 0;
+}
+
+.shopping-list-amount {
+  font-size: 0.925rem;
+  font-weight: 400;
+  color: #4a453f;
+  overflow-wrap: break-word;
 }
 
 .shopping-list-dishes {
@@ -542,6 +554,11 @@ h1 {
 }
 
 .shopping-list-item--bought .shopping-list-ingredient {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.shopping-list-item--bought .shopping-list-amount {
   text-decoration: line-through;
   color: var(--text-muted);
 }

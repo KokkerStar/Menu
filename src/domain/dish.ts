@@ -26,11 +26,35 @@ export function ingredientsToText(ingredients: string[]): string {
   return ingredients.join(', ');
 }
 
+function isDigit(char: string | undefined): boolean {
+  return char !== undefined && char >= '0' && char <= '9';
+}
+
 export function parseIngredients(text: string): string[] {
-  return text
-    .split(/[,\r\n]+/)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
+  const result: string[] = [];
+  let start = 0;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const isNewline = ch === '\n' || ch === '\r';
+    const isSeparatorComma =
+      ch === ',' && !(isDigit(text[i - 1]) && isDigit(text[i + 1]));
+
+    if (isNewline || isSeparatorComma) {
+      const part = text.slice(start, i).trim();
+      if (part.length > 0) {
+        result.push(part);
+      }
+      start = i + 1;
+    }
+  }
+
+  const tail = text.slice(start).trim();
+  if (tail.length > 0) {
+    result.push(tail);
+  }
+
+  return result;
 }
 
 export function createDish(

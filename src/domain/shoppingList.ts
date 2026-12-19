@@ -1,17 +1,34 @@
 import { parseIngredients, type Dish } from './dish';
+import { formatQuantities, parseIngredient, type Quantity } from './quantity';
 
 export type ShoppingItem = {
   key: string;
   label: string;
+  amountText: string;
   dishNames: string[];
   isCustom: boolean;
 };
 
+type ShoppingAccumulator = {
+  key: string;
+  label: string;
+  dishNames: string[];
+  isCustom: boolean;
+  quantities: Quantity[];
+  hasUnspecifiedAmount: boolean;
+};
+
 const EMPTY_CUSTOM_ERROR = 'Wpisz, co chcesz kupić.';
 const DUPLICATE_CUSTOM_ERROR = 'To już jest na liście.';
+const UNSPECIFIED_AMOUNT_SUFFIX = ' + bez podanej ilości';
+
+function normalizeKey(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pl');
+}
 
 export function ingredientKey(ingredient: string): string {
-  return ingredient.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pl');
+  const { name } = parseIngredient(ingredient);
+  return normalizeKey(name);
 }
 
 export function buildShoppingList(
@@ -20,7 +37,7 @@ export function buildShoppingList(
   custom: string[] = [],
 ): ShoppingItem[] {
   const selectedIdSet = new Set(selectedIds);
-  const itemsByKey = new Map<string, ShoppingItem>();
+  const itemsByKey = new Map<string, ShoppingAccumulator>();
 
   for (const dish of dishes) {
     if (!selectedIdSet.has(dish.id)) {
@@ -29,49 +46,81 @@ export function buildShoppingList(
 
     const seenInDish = new Set<string>();
     for (const rawIngredient of dish.ingredients) {
-      const trimmed = rawIngredient.trim();
-      const key = ingredientKey(trimmed);
-      if (key.length === 0 || seenInDish.has(key)) {
+      const parsed = parseIngredient(rawIngredient);
+      const key = normalizeKey(parsed.name);
+      if (key.length === 0) {
         continue;
       }
 
-      seenInDish.add(key);
-
-      const existing = itemsByKey.get(key);
-      if (existing) {
-        existing.dishNames.push(dish.name);
-      } else {
-        itemsByKey.set(key, {
+      let existing = itemsByKey.get(key);
+      if (!existing) {
+        existing = {
           key,
-          label: trimmed,
+          label: parsed.name,
           dishNames: [dish.name],
           isCustom: false,
-        });
+          quantities: [],
+          hasUnspecifiedAmount: false,
+        };
+        itemsByKey.set(key, existing);
+        seenInDish.add(key);
+      } else if (!seenInDish.has(key)) {
+        existing.dishNames.push(dish.name);
+        seenInDish.add(key);
+      }
+
+      if (parsed.quantity !== null) {
+        existing.quantities.push(parsed.quantity);
+      } else {
+        existing.hasUnspecifiedAmount = true;
       }
     }
   }
 
   for (const rawCustom of custom) {
-    const trimmed = rawCustom.trim();
-    const key = ingredientKey(trimmed);
+    const parsed = parseIngredient(rawCustom);
+    const key = normalizeKey(parsed.name);
     if (key.length === 0) {
       continue;
     }
 
-    const existing = itemsByKey.get(key);
-    if (existing) {
-      existing.isCustom = true;
-    } else {
-      itemsByKey.set(key, {
+    let existing = itemsByKey.get(key);
+    if (!existing) {
+      existing = {
         key,
-        label: trimmed,
+        label: parsed.name,
         dishNames: [],
         isCustom: true,
-      });
+        quantities: [],
+        hasUnspecifiedAmount: false,
+      };
+      itemsByKey.set(key, existing);
+    } else {
+      existing.isCustom = true;
+    }
+
+    if (parsed.quantity !== null) {
+      existing.quantities.push(parsed.quantity);
+    } else {
+      existing.hasUnspecifiedAmount = true;
     }
   }
 
-  return Array.from(itemsByKey.values());
+  return Array.from(itemsByKey.values(), (entry) => {
+    const formatted = formatQuantities(entry.quantities);
+    const amountText =
+      formatted.length > 0 && entry.hasUnspecifiedAmount
+        ? `${formatted}${UNSPECIFIED_AMOUNT_SUFFIX}`
+        : formatted;
+
+    return {
+      key: entry.key,
+      label: entry.label,
+      amountText,
+      dishNames: entry.dishNames,
+      isCustom: entry.isCustom,
+    };
+  });
 }
 
 export function addCustom(
@@ -86,9 +135,8 @@ export function addCustom(
 
   const existingKeys = new Set<string>();
   for (const item of items) {
-    const key = ingredientKey(item.key);
-    if (key.length > 0) {
-      existingKeys.add(key);
+    if (item.key.length > 0) {
+      existingKeys.add(item.key);
     }
   }
   for (const entry of custom) {
@@ -119,8 +167,7 @@ export function addCustom(
 }
 
 export function removeCustom(custom: string[], key: string): string[] {
-  const targetKey = ingredientKey(key);
-  return custom.filter((entry) => ingredientKey(entry) !== targetKey);
+  return custom.filter((entry) => ingredientKey(entry) !== key);
 }
 
 export function toggleSelected(
