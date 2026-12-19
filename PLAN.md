@@ -41,10 +41,11 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T06 ✅ | GitHub Pages | Automatyczna publikacja po merge do `main`, `README.md`. → `docs/tasks/T06-github-pages.md` |
 | T07 ✅ | Porządki | Szkic edycji nie znika przy odświeżeniu karty, aktualne akcje w `ci.yml`. → `docs/tasks/T07-porzadki.md` |
 | T08 ✅ | Kopia zapasowa | Pobranie wszystkich dań do pliku JSON i wczytanie ich z pliku (zastępuje obecne, po potwierdzeniu). → `docs/tasks/T08-kopia-zapasowa.md` |
-| T09 | Lista zakupów | Wybór dań na karcie, składniki zebrane w jedną listę bez powtórzeń. → `docs/tasks/T09-lista-zakupow.md` |
-| T10 | Odhaczanie zakupów | Odhaczanie kupionych rzeczy i czyszczenie listy. → `docs/tasks/T10-odhaczanie-zakupow.md` |
+| T09 ✅ | Lista zakupów | Wybór dań na karcie, składniki zebrane w jedną listę bez powtórzeń. → `docs/tasks/T09-lista-zakupow.md` |
+| T10 ✅ | Odhaczanie zakupów | Odhaczanie kupionych rzeczy i czyszczenie listy. → `docs/tasks/T10-odhaczanie-zakupow.md` |
+| T11 | Własne pozycje | Dopisywanie do listy zakupów rzeczy spoza dań. → `docs/tasks/T11-wlasne-pozycje.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Teraz budujemy listę zakupów (T09–T10).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów działa (T09–T10), teraz dodajemy własne pozycje (T11).
 
 ## Przyszły kierunek (NIE w MVP)
 
