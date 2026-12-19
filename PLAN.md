@@ -57,11 +57,11 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T22 ✅ | Ustawienia | Zębatka otwiera okno ustawień z kopią zapasową. → `docs/tasks/T22-ustawienia.md` |
 | T23 ✅ | Wygląd | Motyw jasny, ciemny lub systemowy i kolor akcentu. → `docs/tasks/T23-wyglad.md` |
 | T24 ✅ | Pasek ikon | Główny ekran to sama karta dań, a narzędzia otwierają się z ikon w nagłówku. → `docs/tasks/T24-pasek-ikon.md` |
-| T25 | Przyciski dania | „Edytuj” i „Usuń” stoją po prawej stronie nazwy dania. → `docs/tasks/T25-przyciski-dania.md` |
-| T26 | Odejmowanie zapasów | Na listę zakupów trafia tylko brakująca ilość. → `docs/tasks/T26-odejmowanie-zapasow.md` |
-| T27 | Ilości na karcie | „Brakuje:”, „Masz wszystko” i filtr dań uwzględniają ilości. Specyfikacja powstanie po T26. |
+| T25 ✅ | Przyciski dania | „Edytuj” i „Usuń” stoją po prawej stronie nazwy dania. → `docs/tasks/T25-przyciski-dania.md` |
+| T26 ✅ | Odejmowanie zapasów | Na listę zakupów trafia tylko brakująca ilość. → `docs/tasks/T26-odejmowanie-zapasow.md` |
+| T27 | Ilości na karcie | „Brakuje:”, „Masz wszystko” i filtr dań uwzględniają ilości. → `docs/tasks/T27-ilosci-na-karcie.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23) oraz pasek ikon (T24) działają. Teraz poprawiamy układ przycisków (T25) i uwzględniamy ilości z domu (T26–T27).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23), pasek ikon (T24), przyciski przy nazwie dania (T25) oraz odejmowanie zapasów na liście zakupów (T26) działają. Teraz ilości z domu uwzględni też karta dań (T27).
 
 ## Przyszły kierunek (NIE w MVP)
 
