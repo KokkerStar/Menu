@@ -57,7 +57,7 @@ import {
   renderHeaderActions,
   type HeaderActionsHandle,
 } from './ui/headerActions';
-import { renderMenu } from './ui/menuView';
+import { renderMenu, type MenuDishError } from './ui/menuView';
 import { renderPantry } from './ui/pantryView';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
@@ -170,6 +170,7 @@ if (app) {
   let cookingDishId: string | null = null;
   let cookedCheckedKeys: string[] = [];
   let cookedError: string | null = null;
+  let dishError: MenuDishError | null = null;
 
   const closeCookedPanel = () => {
     cookingDishId = null;
@@ -510,6 +511,7 @@ if (app) {
           selectedIds = [];
           bought = [];
           customItems = [];
+          dishError = null;
           shoppingError = null;
           shoppingNeedsBoughtSync = false;
           updateMenu();
@@ -601,23 +603,6 @@ if (app) {
         errorMessage: shoppingError,
       },
     );
-  };
-
-  const syncShoppingList = (beforeToBuy: ShoppingItem[]) => {
-    selectedIds = keepExisting(selectedIds, dishes);
-    const nextSplit = getSplitShoppingList();
-    bought = keepListed(
-      dropChangedBought(bought, beforeToBuy, nextSplit.toBuy),
-      nextSplit.toBuy,
-    );
-    saveShopping(window.localStorage, {
-      dishIds: selectedIds,
-      bought,
-      custom: customItems,
-    });
-    shoppingError = null;
-    shoppingNeedsBoughtSync = false;
-    updateShoppingList(nextSplit);
   };
 
   const renderCurrentCookedPanel = (
@@ -712,6 +697,7 @@ if (app) {
         pantry = nextPantry;
         selectedIds = nextSelectedIds;
         bought = nextBought;
+        dishError = null;
         pantryError = null;
         shoppingError = null;
         shoppingNeedsBoughtSync = false;
@@ -775,6 +761,7 @@ if (app) {
               if (pantryItemsForDish(dish, pantry).length === 0) {
                 return;
               }
+              dishError = null;
               cookingDishId = id;
               cookedCheckedKeys = [];
               cookedError = null;
@@ -793,6 +780,7 @@ if (app) {
           if (cookingDishId === id) {
             closeCookedPanel();
           }
+          dishError = null;
           editingId = id;
           editDraft = null;
           updateMenu();
@@ -807,13 +795,46 @@ if (app) {
             return;
           }
           const beforeSplit = getSplitShoppingList();
-          dishes = removeDish(dishes, id);
-          selectedIds = keepExisting(selectedIds, dishes);
-          const nextSplit = getSplitShoppingList();
-          bought = keepListed(
+          const nextDishes = removeDish(dishes, id);
+          const nextSelectedIds = keepExisting(selectedIds, nextDishes);
+          const nextSplit = getSplitShoppingList(
+            nextDishes,
+            nextSelectedIds,
+            customItems,
+            pantry,
+          );
+          const nextBought = keepListed(
             dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
             nextSplit.toBuy,
           );
+
+          const saved = saveAllOrNothing(
+            window.localStorage,
+            [STORAGE_KEY, SHOPPING_STORAGE_KEY],
+            () => {
+              saveDishes(window.localStorage, nextDishes);
+              saveShopping(window.localStorage, {
+                dishIds: nextSelectedIds,
+                bought: nextBought,
+                custom: customItems,
+              });
+            },
+          );
+          if (!saved) {
+            dishError = {
+              dishId: id,
+              message: SAVE_DISH_ERROR_MESSAGE,
+            };
+            updateMenu();
+            findDishArticle(id)
+              ?.querySelector<HTMLButtonElement>('.dish-action-delete')
+              ?.focus();
+            return;
+          }
+
+          dishes = nextDishes;
+          selectedIds = nextSelectedIds;
+          bought = nextBought;
           if (editingId === id) {
             editingId = null;
             editDraft = null;
@@ -821,12 +842,7 @@ if (app) {
           if (cookingDishId === id) {
             closeCookedPanel();
           }
-          saveDishes(window.localStorage, dishes);
-          saveShopping(window.localStorage, {
-            dishIds: selectedIds,
-            bought,
-            custom: customItems,
-          });
+          dishError = null;
           shoppingError = null;
           shoppingNeedsBoughtSync = false;
           updateMenu();
@@ -837,12 +853,57 @@ if (app) {
         selectedIds,
         onToggle: (id, selected) => {
           const beforeSplit = getSplitShoppingList();
-          selectedIds = toggleSelected(selectedIds, id, selected);
-          syncShoppingList(beforeSplit.toBuy);
+          const nextSelectedIds = keepExisting(
+            toggleSelected(selectedIds, id, selected),
+            dishes,
+          );
+          const nextSplit = getSplitShoppingList(
+            dishes,
+            nextSelectedIds,
+            customItems,
+            pantry,
+          );
+          const nextBought = keepListed(
+            dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+            nextSplit.toBuy,
+          );
+
+          try {
+            saveShopping(window.localStorage, {
+              dishIds: nextSelectedIds,
+              bought: nextBought,
+              custom: customItems,
+            });
+          } catch {
+            dishError = {
+              dishId: id,
+              message: SAVE_SHOPPING_ERROR_MESSAGE,
+            };
+            updateMenu();
+            findDishArticle(id)
+              ?.querySelector<HTMLInputElement>('.dish-select-checkbox')
+              ?.focus();
+            return;
+          }
+
+          const hadDishError = dishError !== null;
+          selectedIds = nextSelectedIds;
+          bought = nextBought;
+          dishError = null;
+          shoppingError = null;
+          shoppingNeedsBoughtSync = false;
+          if (hadDishError) {
+            updateMenu();
+            findDishArticle(id)
+              ?.querySelector<HTMLInputElement>('.dish-select-checkbox')
+              ?.focus();
+          }
+          updateShoppingList(nextSplit);
         },
       },
       createAvailabilityLabel(pantry),
       cooking,
+      dishError,
     );
 
     if (editingId !== null) {
@@ -857,15 +918,48 @@ if (app) {
           (name, ingredientsText) => {
             const result = updateDish(dishes, editingDish.id, name, ingredientsText);
             if ('error' in result) {
-              return result.error;
+              return { kind: 'name', message: result.error };
             }
             const beforeSplit = getSplitShoppingList();
-            dishes = result;
+            const nextDishes = result;
+            const nextSelectedIds = keepExisting(selectedIds, nextDishes);
+            const nextSplit = getSplitShoppingList(
+              nextDishes,
+              nextSelectedIds,
+              customItems,
+              pantry,
+            );
+            const nextBought = keepListed(
+              dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+              nextSplit.toBuy,
+            );
+
+            const saved = saveAllOrNothing(
+              window.localStorage,
+              [STORAGE_KEY, SHOPPING_STORAGE_KEY],
+              () => {
+                saveDishes(window.localStorage, nextDishes);
+                saveShopping(window.localStorage, {
+                  dishIds: nextSelectedIds,
+                  bought: nextBought,
+                  custom: customItems,
+                });
+              },
+            );
+            if (!saved) {
+              return { kind: 'save', message: SAVE_DISH_ERROR_MESSAGE };
+            }
+
+            dishes = nextDishes;
+            selectedIds = nextSelectedIds;
+            bought = nextBought;
             editingId = null;
             editDraft = null;
-            saveDishes(window.localStorage, dishes);
+            dishError = null;
+            shoppingError = null;
+            shoppingNeedsBoughtSync = false;
             updateMenu();
-            syncShoppingList(beforeSplit.toBuy);
+            updateShoppingList(nextSplit);
             return null;
           },
           () => {
@@ -1144,6 +1238,7 @@ if (app) {
         editingId = null;
         editDraft = null;
         closeCookedPanel();
+        dishError = null;
         pantryError = null;
         shoppingError = null;
         shoppingNeedsBoughtSync = false;
@@ -1197,6 +1292,7 @@ if (app) {
       editingId = null;
       editDraft = null;
       closeCookedPanel();
+      dishError = null;
       pantryError = null;
       shoppingError = null;
       shoppingNeedsBoughtSync = false;

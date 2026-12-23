@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { Dish } from '../domain/dish';
-import { renderEditDishForm } from './editDishForm';
+import { renderEditDishForm, type EditDishSaveError } from './editDishForm';
 
 function submitForm(container: HTMLElement): void {
   const form = container.querySelector('form');
@@ -198,5 +198,88 @@ describe('renderEditDishForm', () => {
 
     expect(onDraftChange).toHaveBeenCalledTimes(2);
     expect(onDraftChange).toHaveBeenLastCalledWith('Omlet', 'jajka, ser');
+  });
+
+  it('displays save error without setting aria-invalid and preserves typed values', () => {
+    const container = document.createElement('div');
+    const onSave = vi.fn<
+      (name: string, ingredientsText: string) => EditDishSaveError | null
+    >(() => ({
+      kind: 'save',
+      message: 'Nie udało się zapisać danych w przeglądarce.',
+    }));
+
+    renderEditDishForm(container, sampleDish, onSave, vi.fn());
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const ingredientsInput = container.querySelector<HTMLTextAreaElement>('textarea');
+    nameInput!.value = 'Omlet';
+    ingredientsInput!.value = 'jajka, ser';
+
+    submitForm(container);
+
+    const error = container.querySelector<HTMLElement>('.form-error');
+    expect(error).not.toBeNull();
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(error!.hidden).toBe(false);
+    expect(error!.textContent).toBe('Nie udało się zapisać danych w przeglądarce.');
+    expect(nameInput!.hasAttribute('aria-invalid')).toBe(false);
+    expect(nameInput!.value).toBe('Omlet');
+    expect(ingredientsInput!.value).toBe('jajka, ser');
+  });
+
+  it('sets aria-invalid for name error and removes it on subsequent save error', () => {
+    const container = document.createElement('div');
+    const onSave = vi
+      .fn<(name: string, ingredientsText: string) => EditDishSaveError | null>()
+      .mockReturnValueOnce({ kind: 'name', message: 'Podaj nazwę dania.' })
+      .mockReturnValueOnce({
+        kind: 'save',
+        message: 'Nie udało się zapisać danych w przeglądarce.',
+      })
+      .mockReturnValueOnce(null);
+
+    renderEditDishForm(container, sampleDish, onSave, vi.fn());
+
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const error = container.querySelector<HTMLElement>('.form-error');
+
+    nameInput!.value = '   ';
+    submitForm(container);
+    expect(error!.hidden).toBe(false);
+    expect(error!.textContent).toBe('Podaj nazwę dania.');
+    expect(nameInput!.getAttribute('aria-invalid')).toBe('true');
+
+    nameInput!.value = 'Omlet';
+    submitForm(container);
+    expect(error!.hidden).toBe(false);
+    expect(error!.textContent).toBe('Nie udało się zapisać danych w przeglądarce.');
+    expect(nameInput!.hasAttribute('aria-invalid')).toBe(false);
+    expect(nameInput!.value).toBe('Omlet');
+
+    submitForm(container);
+    expect(error!.hidden).toBe(true);
+    expect(error!.textContent).toBe('');
+    expect(nameInput!.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('renders structured save error text safely without parsing HTML', () => {
+    const container = document.createElement('div');
+    renderEditDishForm(
+      container,
+      sampleDish,
+      () => ({ kind: 'save', message: '<b>błąd zapisu</b>' }),
+      vi.fn(),
+    );
+
+    submitForm(container);
+
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('.form-error')?.textContent).toBe(
+      '<b>błąd zapisu</b>',
+    );
+    expect(
+      container.querySelector<HTMLInputElement>('input')?.hasAttribute('aria-invalid'),
+    ).toBe(false);
   });
 });

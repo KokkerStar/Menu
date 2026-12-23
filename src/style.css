@@ -587,6 +587,10 @@ h1 {
   outline-offset: 2px;
 }
 
+.form-error.dish-error {
+  margin: 0.45rem 0 0;
+}
+
 .cooked-panel-container {
   margin-top: 0.65rem;
 }
@@ -1236,6 +1240,7 @@ h1 {
   font-size: 0.95rem;
   font-weight: 500;
   color: var(--text-error);
+  overflow-wrap: break-word;
 }
 
 .form-status {
