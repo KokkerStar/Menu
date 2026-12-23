@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  createCalendarIcon,
   createFridgeIcon,
   createGearIcon,
   createListIcon,
@@ -76,6 +77,22 @@ describe('createListIcon', () => {
 describe('createFridgeIcon', () => {
   it('creates an accessible hidden SVG fridge icon in the SVG namespace', () => {
     const icon = createFridgeIcon();
+    expectSharedIconAttributes(icon);
+
+    const rect = icon.querySelector('rect');
+    const lines = icon.querySelectorAll('line');
+    expect(rect).not.toBeNull();
+    expect(rect?.namespaceURI).toBe(SVG_NS);
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    for (const child of icon.children) {
+      expect(child.namespaceURI).toBe(SVG_NS);
+    }
+  });
+});
+
+describe('createCalendarIcon', () => {
+  it('creates an accessible hidden SVG calendar icon in the SVG namespace', () => {
+    const icon = createCalendarIcon();
     expectSharedIconAttributes(icon);
 
     const rect = icon.querySelector('rect');

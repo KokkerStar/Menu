@@ -1,4 +1,5 @@
 import {
+  createCalendarIcon,
   createFridgeIcon,
   createGearIcon,
   createListIcon,
@@ -6,12 +7,14 @@ import {
 } from './icons';
 
 const ADD_DISH_LABEL = 'Dodaj danie';
+const WEEK_PLAN_LABEL = 'Plan tygodnia';
 const SHOPPING_LABEL = 'Lista zakupów';
 const PANTRY_LABEL = 'Mam w domu';
 const SETTINGS_LABEL = 'Ustawienia';
 
 export type HeaderActionsHandlers = {
   onAddDish: () => void;
+  onOpenWeekPlan: () => void;
   onOpenShopping: () => void;
   onOpenPantry: () => void;
   onOpenSettings: () => void;
@@ -51,6 +54,13 @@ export function renderHeaderActions(
     ADD_DISH_LABEL,
     createPlusIcon(),
     handlers.onAddDish,
+  );
+
+  const weekPlanButton = createActionButton(
+    'week-plan-trigger',
+    WEEK_PLAN_LABEL,
+    createCalendarIcon(),
+    handlers.onOpenWeekPlan,
   );
 
   const shoppingButton = createActionButton(
@@ -101,7 +111,13 @@ export function renderHeaderActions(
 
   update(toBuyCount);
 
-  bar.append(addDishButton, shoppingButton, pantryButton, settingsButton);
+  bar.append(
+    addDishButton,
+    weekPlanButton,
+    shoppingButton,
+    pantryButton,
+    settingsButton,
+  );
   container.replaceChildren(bar);
 
   return { update };

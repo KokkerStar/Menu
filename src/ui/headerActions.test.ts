@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHeaderActions } from './headerActions';
 
 describe('renderHeaderActions', () => {
-  it('renders four dialog trigger buttons in required order with matching aria-label, title, classes, and icons', () => {
+  it('renders five dialog trigger buttons in required order with matching aria-label, title, classes, and icons', () => {
     const container = document.createElement('div');
     const handlers = {
       onAddDish: vi.fn(),
+      onOpenWeekPlan: vi.fn(),
       onOpenShopping: vi.fn(),
       onOpenPantry: vi.fn(),
       onOpenSettings: vi.fn(),
@@ -17,10 +18,11 @@ describe('renderHeaderActions', () => {
     const buttons = Array.from(
       container.querySelectorAll<HTMLButtonElement>('.header-actions > button'),
     );
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
 
     const expected = [
       { className: 'add-dish-trigger', label: 'Dodaj danie' },
+      { className: 'week-plan-trigger', label: 'Plan tygodnia' },
       { className: 'shopping-trigger', label: 'Lista zakupów' },
       { className: 'pantry-trigger', label: 'Mam w domu' },
       { className: 'settings-trigger', label: 'Ustawienia' },
@@ -43,8 +45,10 @@ describe('renderHeaderActions', () => {
     buttons[1].click();
     buttons[2].click();
     buttons[3].click();
+    buttons[4].click();
 
     expect(handlers.onAddDish).toHaveBeenCalledTimes(1);
+    expect(handlers.onOpenWeekPlan).toHaveBeenCalledTimes(1);
     expect(handlers.onOpenShopping).toHaveBeenCalledTimes(1);
     expect(handlers.onOpenPantry).toHaveBeenCalledTimes(1);
     expect(handlers.onOpenSettings).toHaveBeenCalledTimes(1);
@@ -54,6 +58,7 @@ describe('renderHeaderActions', () => {
     const container = document.createElement('div');
     const handle = renderHeaderActions(container, 0, {
       onAddDish: vi.fn(),
+      onOpenWeekPlan: vi.fn(),
       onOpenShopping: vi.fn(),
       onOpenPantry: vi.fn(),
       onOpenSettings: vi.fn(),
@@ -111,6 +116,7 @@ describe('renderHeaderActions', () => {
     try {
       const handle = renderHeaderActions(container, 1, {
         onAddDish: vi.fn(),
+        onOpenWeekPlan: vi.fn(),
         onOpenShopping: vi.fn(),
         onOpenPantry: vi.fn(),
         onOpenSettings: vi.fn(),
