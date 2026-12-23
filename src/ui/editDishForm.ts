@@ -5,6 +5,13 @@ export type EditDishDraft = {
   ingredientsText: string;
 };
 
+export type EditDishSaveError =
+  | string
+  | {
+      kind: 'name' | 'save';
+      message: string;
+    };
+
 export type EditDishFormOptions = {
   draft?: EditDishDraft;
   onDraftChange?: (name: string, ingredientsText: string) => void;
@@ -13,7 +20,7 @@ export type EditDishFormOptions = {
 export function renderEditDishForm(
   container: HTMLElement,
   dish: Dish,
-  onSave: (name: string, ingredientsText: string) => string | null,
+  onSave: (name: string, ingredientsText: string) => EditDishSaveError | null,
   onCancel: () => void,
   options?: EditDishFormOptions,
 ): void {
@@ -104,9 +111,15 @@ export function renderEditDishForm(
 
     const error = onSave(nameInput.value, ingredientsInput.value);
     if (error !== null) {
-      errorMessage.textContent = error;
+      const message = typeof error === 'string' ? error : error.message;
+      const isNameError = typeof error === 'string' || error.kind === 'name';
+      errorMessage.textContent = message;
       errorMessage.hidden = false;
-      nameInput.setAttribute('aria-invalid', 'true');
+      if (isNameError) {
+        nameInput.setAttribute('aria-invalid', 'true');
+      } else {
+        nameInput.removeAttribute('aria-invalid');
+      }
       return;
     }
 

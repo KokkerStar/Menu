@@ -19,6 +19,11 @@ export type MenuCooking = {
   onStart: (id: string) => void;
 };
 
+export type MenuDishError = {
+  dishId: string;
+  message: string;
+};
+
 export function renderMenu(
   container: HTMLElement,
   dishes: Dish[],
@@ -27,6 +32,7 @@ export function renderMenu(
   selection?: MenuSelection,
   availability?: (dish: Dish) => string | null,
   cooking?: MenuCooking,
+  dishError?: MenuDishError | null,
 ): void {
   if (dishes.length === 0) {
     const empty = document.createElement('p');
@@ -140,6 +146,19 @@ export function renderMenu(
       article.append(footer);
     } else if (selectLabel) {
       article.append(selectLabel);
+    }
+
+    if (
+      dishError !== undefined &&
+      dishError !== null &&
+      dishError.dishId === dish.id &&
+      dishError.message.length > 0
+    ) {
+      const errorEl = document.createElement('p');
+      errorEl.className = 'form-error dish-error';
+      errorEl.setAttribute('role', 'alert');
+      errorEl.textContent = dishError.message;
+      article.append(errorEl);
     }
 
     return article;

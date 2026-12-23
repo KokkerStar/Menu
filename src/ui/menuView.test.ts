@@ -367,4 +367,113 @@ describe('renderMenu', () => {
     button!.click();
     expect(onStart).toHaveBeenCalledWith('xss');
   });
+
+  it('does not render dish error when dishError is omitted or null', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'dish-1', name: 'Jajecznica', ingredients: ['jajka'] },
+    ];
+
+    renderMenu(container, dishes);
+    expect(container.querySelectorAll('.dish-error')).toHaveLength(0);
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      null,
+    );
+    expect(container.querySelectorAll('.dish-error')).toHaveLength(0);
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+  });
+
+  it('renders dish error with role="alert" only inside the matching dish', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'dish-1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
+      { id: 'dish-2', name: 'Tosty', ingredients: ['chleb', 'ser'] },
+    ];
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      { selectedIds: [], onToggle: vi.fn() },
+      undefined,
+      undefined,
+      {
+        dishId: 'dish-2',
+        message: 'Nie udało się zapisać listy w przeglądarce.',
+      },
+    );
+
+    const articles = container.querySelectorAll('article.dish');
+    expect(articles).toHaveLength(2);
+    expect(articles[0].querySelector('.dish-error')).toBeNull();
+    expect(articles[0].querySelector('[role="alert"]')).toBeNull();
+
+    const errorEl = articles[1].querySelector<HTMLElement>('p.form-error.dish-error');
+    expect(errorEl).not.toBeNull();
+    expect(errorEl?.getAttribute('role')).toBe('alert');
+    expect(errorEl?.textContent).toBe(
+      'Nie udało się zapisać listy w przeglądarce.',
+    );
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  });
+
+  it('does not render dish error when matching dish is not in visible list', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'dish-1', name: 'Jajecznica', ingredients: ['jajka'] },
+    ];
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        dishId: 'hidden-dish',
+        message: 'Nie udało się zapisać danych w przeglądarce.',
+      },
+    );
+
+    expect(container.querySelectorAll('.dish-error')).toHaveLength(0);
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+  });
+
+  it('inserts dish error text safely without parsing HTML', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'dish-1', name: 'Tosty', ingredients: ['ser'] },
+    ];
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        dishId: 'dish-1',
+        message: '<img src=x onerror=alert(1)>',
+      },
+    );
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.dish-error')?.textContent).toBe(
+      '<img src=x onerror=alert(1)>',
+    );
+  });
 });
