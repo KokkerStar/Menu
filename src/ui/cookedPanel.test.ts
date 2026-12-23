@@ -170,4 +170,51 @@ describe('renderCookedPanel', () => {
       '<script>alert(1)</script>',
     );
   });
+
+  it('renders optional clearedSlotLabel notice and escapes HTML safely', () => {
+    const container = document.createElement('div');
+
+    renderCookedPanel(container, {
+      dishName: 'Zupa pomidorowa',
+      items: [{ key: 'pomidory', label: 'pomidory' }],
+      checkedKeys: [],
+      errorMessage: null,
+      clearedSlotLabel: 'poniedziałek, obiad',
+      onToggle: vi.fn(),
+      onSave: vi.fn(),
+      onCancel: vi.fn(),
+    });
+
+    const note = container.querySelector('.cooked-panel-plan-note');
+    expect(note?.textContent).toBe(
+      'W planie zostanie wyczyszczone: poniedziałek, obiad.',
+    );
+
+    renderCookedPanel(container, {
+      dishName: 'Zupa pomidorowa',
+      items: [{ key: 'pomidory', label: 'pomidory' }],
+      checkedKeys: [],
+      errorMessage: null,
+      clearedSlotLabel: null,
+      onToggle: vi.fn(),
+      onSave: vi.fn(),
+      onCancel: vi.fn(),
+    });
+    expect(container.querySelector('.cooked-panel-plan-note')).toBeNull();
+
+    renderCookedPanel(container, {
+      dishName: 'Zupa pomidorowa',
+      items: [{ key: 'pomidory', label: 'pomidory' }],
+      checkedKeys: [],
+      errorMessage: null,
+      clearedSlotLabel: '<b>poniedziałek</b>, obiad',
+      onToggle: vi.fn(),
+      onSave: vi.fn(),
+      onCancel: vi.fn(),
+    });
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('.cooked-panel-plan-note')?.textContent).toBe(
+      'W planie zostanie wyczyszczone: <b>poniedziałek</b>, obiad.',
+    );
+  });
 });

@@ -4,7 +4,11 @@ import {
   ALL_SLOT_KEYS,
   clearSlot,
   countDishSlots,
+  countPlannedSlots,
+  countShoppingDishes,
   DAYS,
+  findFirstDishSlot,
+  formatSlotLabel,
   formatSlotTitle,
   hasPlannedDishes,
   isSlotKey,
@@ -131,5 +135,73 @@ describe('weekPlan domain', () => {
     expect(countDishSlots(plan, 'dish-2')).toBe(1);
     expect(countDishSlots(plan, 'dish-3')).toBe(0);
     expect(hasPlannedDishes(plan)).toBe(true);
+    expect(countPlannedSlots(empty)).toBe(0);
+    expect(countPlannedSlots(plan)).toBe(4);
+  });
+
+  it('formats lowercase Polish slot labels for notices', () => {
+    expect(formatSlotLabel('mon-lunch')).toBe('poniedziałek, obiad');
+    expect(formatSlotLabel('wed-breakfast')).toBe('środa, śniadanie');
+    expect(formatSlotLabel('sun-dinner')).toBe('niedziela, kolacja');
+  });
+
+  it('counts shopping dish occurrences from week plan and selected ids without double counting', () => {
+    const emptyPlan: WeekPlan = {};
+    expect(Array.from(countShoppingDishes(emptyPlan, []).entries())).toEqual([]);
+
+    const plan: WeekPlan = {
+      'mon-lunch': 'dish-1',
+      'wed-dinner': 'dish-1',
+      'fri-breakfast': 'dish-2',
+    };
+    const selectedIds = ['dish-1', 'dish-2', 'dish-3', 'dish-3'];
+    const planSnapshot = { ...plan };
+    const selectedSnapshot = [...selectedIds];
+
+    const counts = countShoppingDishes(plan, selectedIds);
+
+    expect(counts.get('dish-1')).toBe(2);
+    expect(counts.get('dish-2')).toBe(1);
+    expect(counts.get('dish-3')).toBe(1);
+    expect(counts.size).toBe(3);
+    expect(plan).toEqual(planSnapshot);
+    expect(selectedIds).toEqual(selectedSnapshot);
+
+    const afterUnselectingPlanned = countShoppingDishes(plan, ['dish-3']);
+    expect(afterUnselectingPlanned.get('dish-1')).toBe(2);
+    expect(afterUnselectingPlanned.get('dish-2')).toBe(1);
+    expect(afterUnselectingPlanned.get('dish-3')).toBe(1);
+
+    const afterClearingLastSlot = countShoppingDishes(
+      clearSlot(plan, 'fri-breakfast'),
+      ['dish-2'],
+    );
+    expect(afterClearingLastSlot.get('dish-2')).toBe(1);
+  });
+
+  it('finds the first slot for a dish from Monday to Sunday, breakfast -> lunch -> dinner', () => {
+    const plan: WeekPlan = {
+      'tue-breakfast': 'dish-1',
+      'mon-dinner': 'dish-1',
+      'mon-lunch': 'dish-1',
+      'mon-breakfast': 'dish-2',
+      'sun-dinner': 'dish-3',
+    };
+
+    expect(findFirstDishSlot(plan, 'dish-1')).toBe('mon-lunch');
+    expect(findFirstDishSlot(clearSlot(plan, 'mon-lunch'), 'dish-1')).toBe(
+      'mon-dinner',
+    );
+    expect(
+      findFirstDishSlot(
+        clearSlot(clearSlot(plan, 'mon-lunch'), 'mon-dinner'),
+        'dish-1',
+      ),
+    ).toBe('tue-breakfast');
+    expect(findFirstDishSlot(plan, 'dish-2')).toBe('mon-breakfast');
+    expect(findFirstDishSlot(plan, 'dish-3')).toBe('sun-dinner');
+    expect(findFirstDishSlot(plan, 'missing')).toBeNull();
+    expect(findFirstDishSlot(plan, '')).toBeNull();
+    expect(findFirstDishSlot({}, 'dish-1')).toBeNull();
   });
 });

@@ -15,6 +15,11 @@ import {
   toggleSelected,
   type ShoppingItem,
 } from './shoppingList';
+import { clearSlot, countShoppingDishes, type WeekPlan } from './weekPlan';
+
+function once(ids: readonly string[]): Map<string, number> {
+  return new Map(ids.map((id) => [id, 1]));
+}
 
 describe('ingredientKey', () => {
   it('trims, collapses whitespace, and lowercases with Polish locale', () => {
@@ -40,7 +45,7 @@ describe('buildShoppingList', () => {
       { id: '1', name: 'Jajecznica', ingredients: ['jajka', 'masło'] },
     ];
 
-    expect(buildShoppingList(dishes, [])).toEqual([]);
+    expect(buildShoppingList(dishes, once([]))).toEqual([]);
   });
 
   it('merges duplicate ingredients across selected dishes and lists both dish names', () => {
@@ -62,7 +67,7 @@ describe('buildShoppingList', () => {
       },
     ];
 
-    expect(buildShoppingList(dishes, ['nalesniki', 'jajecznica'])).toEqual([
+    expect(buildShoppingList(dishes, once(['nalesniki', 'jajecznica']))).toEqual([
       {
         key: 'jajka',
         label: 'jajka',
@@ -134,7 +139,7 @@ describe('buildShoppingList', () => {
       },
     ];
 
-    expect(buildShoppingList(dishes, ['1', '2'])).toEqual([
+    expect(buildShoppingList(dishes, once(['1', '2']))).toEqual([
       {
         key: 'śmietana 18%',
         label: 'Śmietana  18%',
@@ -165,7 +170,7 @@ describe('buildShoppingList', () => {
       },
     ];
 
-    expect(buildShoppingList(dishes, ['1'])).toEqual([
+    expect(buildShoppingList(dishes, once(['1']))).toEqual([
       {
         key: 'mąka',
         label: 'Mąka',
@@ -193,7 +198,7 @@ describe('buildShoppingList', () => {
       { id: '2', name: 'Tosty', ingredients: ['', '   ', 'chleb', '\t'] },
     ];
 
-    expect(buildShoppingList(dishes, ['1', '2', 'nieznane-id'])).toEqual([
+    expect(buildShoppingList(dishes, once(['1', '2', 'nieznane-id']))).toEqual([
       {
         key: 'chleb',
         label: 'chleb',
@@ -204,7 +209,7 @@ describe('buildShoppingList', () => {
         isCustom: false,
       },
     ]);
-    expect(buildShoppingList(dishes, ['1'])).toEqual([]);
+    expect(buildShoppingList(dishes, once(['1']))).toEqual([]);
   });
 
   it('appends custom items after dish ingredients in insertion order', () => {
@@ -213,7 +218,7 @@ describe('buildShoppingList', () => {
     ];
 
     expect(
-      buildShoppingList(dishes, ['1'], ['papier toaletowy', '  Kawa  ', '']),
+      buildShoppingList(dishes, once(['1']), ['papier toaletowy', '  Kawa  ', '']),
     ).toEqual([
       {
         key: 'jajka',
@@ -260,7 +265,7 @@ describe('buildShoppingList', () => {
     ];
 
     expect(
-      buildShoppingList(dishes, [], ['papier toaletowy', 'kawa', 'KAWA']),
+      buildShoppingList(dishes, once([]), ['papier toaletowy', 'kawa', 'KAWA']),
     ).toEqual([
       {
         key: 'papier toaletowy',
@@ -290,7 +295,7 @@ describe('buildShoppingList', () => {
     ];
 
     expect(
-      buildShoppingList(dishes, ['1', '2'], ['  MLEKO  ', 'papier toaletowy']),
+      buildShoppingList(dishes, once(['1', '2']), ['  MLEKO  ', 'papier toaletowy']),
     ).toEqual([
       {
         key: 'mąka',
@@ -346,7 +351,7 @@ describe('buildShoppingList', () => {
       { id: '2', name: 'Ciasto', ingredients: ['mąka 0,75 kg', '3 jajka'] },
     ];
 
-    expect(buildShoppingList(dishes, ['1', '2'])).toEqual([
+    expect(buildShoppingList(dishes, once(['1', '2']))).toEqual([
       {
         key: 'mąka',
         label: 'mąka',
@@ -374,7 +379,7 @@ describe('buildShoppingList', () => {
       { id: '2', name: 'Koktajl', ingredients: ['mleko 1 szklanka'] },
     ];
 
-    expect(buildShoppingList(dishes, ['1', '2'])).toEqual([
+    expect(buildShoppingList(dishes, once(['1', '2']))).toEqual([
       {
         key: 'mleko',
         label: 'mleko',
@@ -397,7 +402,7 @@ describe('buildShoppingList', () => {
       { id: '3', name: 'Kawa', ingredients: ['mleko'] },
     ];
 
-    expect(buildShoppingList(dishes, ['1', '2', '3'])).toEqual([
+    expect(buildShoppingList(dishes, once(['1', '2', '3']))).toEqual([
       {
         key: 'mąka',
         label: 'mąka',
@@ -431,7 +436,7 @@ describe('buildShoppingList', () => {
       },
     ];
 
-    expect(buildShoppingList(dishes, ['1'])).toEqual([
+    expect(buildShoppingList(dishes, once(['1']))).toEqual([
       {
         key: 'mąka',
         label: 'mąka',
@@ -459,7 +464,7 @@ describe('buildShoppingList', () => {
     ];
 
     expect(
-      buildShoppingList(dishes, ['1'], ['mleko 1 l', 'jajka', 'kawa 250 g']),
+      buildShoppingList(dishes, once(['1']), ['mleko 1 l', 'jajka', 'kawa 250 g']),
     ).toEqual([
       {
         key: 'mleko',
@@ -495,17 +500,201 @@ describe('buildShoppingList', () => {
     const dishes: Dish[] = [
       { id: '1', name: 'Jajecznica', ingredients: ['jajka 3', 'masło'] },
     ];
-    const selectedIds = ['1'];
+    const selectedCounts = new Map([['1', 2]]);
     const custom = ['kawa 250 g'];
     const dishesSnapshot = structuredClone(dishes);
-    const selectedSnapshot = [...selectedIds];
+    const countsSnapshot = Array.from(selectedCounts.entries());
     const customSnapshot = [...custom];
 
-    buildShoppingList(dishes, selectedIds, custom);
+    buildShoppingList(dishes, selectedCounts, custom);
 
     expect(dishes).toEqual(dishesSnapshot);
-    expect(selectedIds).toEqual(selectedSnapshot);
+    expect(Array.from(selectedCounts.entries())).toEqual(countsSnapshot);
     expect(custom).toEqual(customSnapshot);
+  });
+
+  it('multiplies ingredient quantities by dish count and adds ×N suffix only when count > 1', () => {
+    const dishes: Dish[] = [
+      {
+        id: '1',
+        name: 'Zupa pomidorowa',
+        ingredients: ['makaron 500 g', 'passata 250 ml', 'sól'],
+      },
+      {
+        id: '2',
+        name: 'Carbonara',
+        ingredients: ['makaron 200 g', 'jajka 2'],
+      },
+    ];
+
+    const list = buildShoppingList(
+      dishes,
+      new Map([
+        ['1', 2],
+        ['2', 1],
+      ]),
+    );
+
+    expect(list).toEqual([
+      {
+        key: 'makaron',
+        label: 'makaron',
+        amountText: '1,2 kg',
+        quantities: [{ value: 1200, unit: 'g' }],
+        hasUnspecifiedAmount: false,
+        dishNames: ['Zupa pomidorowa ×2', 'Carbonara'],
+        isCustom: false,
+      },
+      {
+        key: 'passata',
+        label: 'passata',
+        amountText: '500 ml',
+        quantities: [{ value: 500, unit: 'ml' }],
+        hasUnspecifiedAmount: false,
+        dishNames: ['Zupa pomidorowa ×2'],
+        isCustom: false,
+      },
+      {
+        key: 'sól',
+        label: 'sól',
+        amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
+        dishNames: ['Zupa pomidorowa ×2'],
+        isCustom: false,
+      },
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '2 szt.',
+        quantities: [{ value: 2, unit: 'szt' }],
+        hasUnspecifiedAmount: false,
+        dishNames: ['Carbonara'],
+        isCustom: false,
+      },
+    ]);
+  });
+
+  it('handles edge cases from week plan: repeated quantities with pantry, unspecified ingredient x3, custom overlap, and bought marks', () => {
+    const pastaDish: Dish = {
+      id: 'pasta',
+      name: 'Spaghetti',
+      ingredients: ['makaron 500 g', 'sól'],
+    };
+    const eggsDish: Dish = {
+      id: 'eggs',
+      name: 'Jajecznica',
+      ingredients: ['jajka', 'szczypiorek'],
+    };
+    const dishes = [pastaDish, eggsDish];
+
+    // makaron 500 g in 2 slots, pantry 300 g -> toBuy 700 g; after clearing 1 slot -> 200 g
+    const twoSlotPlan: WeekPlan = {
+      'mon-lunch': 'pasta',
+      'thu-lunch': 'pasta',
+    };
+    const splitTwo = splitByPantry(
+      buildShoppingList(dishes, countShoppingDishes(twoSlotPlan, [])),
+      ['makaron 300 g'],
+    );
+    expect(splitTwo.toBuy.find((item) => item.key === 'makaron')).toMatchObject({
+      amountText: '700 g',
+      dishNames: ['Spaghetti ×2'],
+    });
+
+    const oneSlotPlan = clearSlot(twoSlotPlan, 'mon-lunch');
+    const splitOne = splitByPantry(
+      buildShoppingList(dishes, countShoppingDishes(oneSlotPlan, [])),
+      ['makaron 300 g'],
+    );
+    expect(splitOne.toBuy.find((item) => item.key === 'makaron')).toMatchObject({
+      amountText: '200 g',
+      dishNames: ['Spaghetti'],
+    });
+
+    // Bought mark kept for unchanged item (sól), dropped for changed item (makaron)
+    const nextBought = keepListed(
+      dropChangedBought(['makaron', 'sól'], splitTwo.toBuy, splitOne.toBuy),
+      splitOne.toBuy,
+    );
+    expect(nextBought).toEqual(['sól']);
+
+    // Unspecified ingredient in 3 slots -> single item without amount
+    const threeSlotPlan: WeekPlan = {
+      'mon-breakfast': 'eggs',
+      'wed-breakfast': 'eggs',
+      'fri-breakfast': 'eggs',
+    };
+    const eggsList = buildShoppingList(
+      dishes,
+      countShoppingDishes(threeSlotPlan, []),
+    );
+    expect(eggsList).toEqual([
+      {
+        key: 'jajka',
+        label: 'jajka',
+        amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
+        dishNames: ['Jajecznica ×3'],
+        isCustom: false,
+      },
+      {
+        key: 'szczypiorek',
+        label: 'szczypiorek',
+        amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
+        dishNames: ['Jajecznica ×3'],
+        isCustom: false,
+      },
+    ]);
+
+    // Custom item overlapping with planned dish: single item, pantry not subtracted; survives plan clear
+    const customOverlap = splitByPantry(
+      buildShoppingList(
+        dishes,
+        countShoppingDishes(oneSlotPlan, []),
+        ['makaron'],
+      ),
+      ['makaron 1 kg'],
+    );
+    expect(customOverlap.toBuy.find((item) => item.key === 'makaron')).toMatchObject({
+      key: 'makaron',
+      isCustom: true,
+      dishNames: ['Spaghetti'],
+    });
+    expect(customOverlap.atHome).toEqual([]);
+
+    const afterClearPlan = splitByPantry(
+      buildShoppingList(dishes, countShoppingDishes({}, []), ['makaron']),
+      ['makaron 1 kg'],
+    );
+    expect(afterClearPlan.toBuy).toEqual([
+      {
+        key: 'makaron',
+        label: 'makaron',
+        amountText: '',
+        quantities: [],
+        hasUnspecifiedAmount: true,
+        dishNames: [],
+        isCustom: true,
+      },
+    ]);
+
+    // Non-positive or NaN counts are ignored
+    expect(
+      buildShoppingList(
+        dishes,
+        new Map([
+          ['pasta', 0],
+          ['eggs', -2],
+        ]),
+      ),
+    ).toEqual([]);
+    expect(buildShoppingList(dishes, new Map([['pasta', Number.NaN]]))).toEqual(
+      [],
+    );
   });
 });
 
@@ -642,14 +831,14 @@ describe('splitByPantry', () => {
     const dishes: Dish[] = [
       { id: '1', name: 'Jajecznica', ingredients: ['jajka 3', 'masło'] },
     ];
-    const allItems = buildShoppingList(dishes, ['1'], []);
+    const allItems = buildShoppingList(dishes, once(['1']), []);
     const { toBuy } = splitByPantry(allItems, ['jajka']);
 
     const added = addCustom([], 'jajka', toBuy);
     expect(added).toEqual({ custom: ['jajka'], added: 1 });
 
     if ('custom' in added) {
-      const nextAll = buildShoppingList(dishes, ['1'], added.custom);
+      const nextAll = buildShoppingList(dishes, once(['1']), added.custom);
       const nextSplit = splitByPantry(nextAll, ['jajka']);
       expect(nextSplit.toBuy.map((item) => item.key)).toEqual([
         'jajka',
@@ -665,7 +854,7 @@ describe('splitByPantry', () => {
       { id: '2', name: 'Carbonara', ingredients: ['makaron 300 g'] },
     ];
     const pantry = ['makaron 250g'];
-    const bothDishes = buildShoppingList(dishes, ['1', '2']);
+    const bothDishes = buildShoppingList(dishes, once(['1', '2']));
     const bothSnapshot = structuredClone(bothDishes);
 
     const splitBoth = splitByPantry(bothDishes, pantry);
@@ -686,7 +875,7 @@ describe('splitByPantry', () => {
     expect(bothDishes).toEqual(bothSnapshot);
     expect(pantry).toEqual(['makaron 250g']);
 
-    const secondOnly = buildShoppingList(dishes, ['2']);
+    const secondOnly = buildShoppingList(dishes, once(['2']));
     expect(splitByPantry(secondOnly, pantry)).toEqual({
       toBuy: [
         {
@@ -707,7 +896,7 @@ describe('splitByPantry', () => {
     const dishes: Dish[] = [
       { id: '1', name: 'Ciasto', ingredients: ['mąka 1 kg', 'mleko 1 l'] },
     ];
-    const items = buildShoppingList(dishes, ['1']);
+    const items = buildShoppingList(dishes, once(['1']));
 
     expect(splitByPantry(items, ['mąka 250 g', 'mleko 250 ml'])).toEqual({
       toBuy: [
@@ -742,7 +931,7 @@ describe('splitByPantry', () => {
         ingredients: ['makaron 500 g', 'passata 500 ml'],
       },
     ];
-    const items = buildShoppingList(dishes, ['1']);
+    const items = buildShoppingList(dishes, once(['1']));
 
     expect(splitByPantry(items, ['makaron 500 g', 'passata 1 l'])).toEqual({
       toBuy: [],
@@ -769,7 +958,7 @@ describe('splitByPantry', () => {
         ingredients: ['mąka', 'mleko 1 szklanka'],
       },
     ];
-    const items = buildShoppingList(dishes, ['1', '2']);
+    const items = buildShoppingList(dishes, once(['1', '2']));
     const pantry = [
       'makaron 1 opak.',
       'sól 100 g',
@@ -797,7 +986,7 @@ describe('splitByPantry', () => {
         ingredients: ['oliwa 0,2 łyżki'],
       },
     ];
-    const items = buildShoppingList(dishes, ['1', '2']);
+    const items = buildShoppingList(dishes, once(['1', '2']));
 
     const split = splitByPantry(items, [
       'oliwa 0,3 łyżki',
@@ -828,12 +1017,12 @@ describe('splitByPantry', () => {
     const pantry = ['makaron 250 g'];
 
     const before = splitByPantry(
-      buildShoppingList(dishes, ['1', '2']),
+      buildShoppingList(dishes, once(['1', '2'])),
       pantry,
     );
     expect(countToBuy(before.toBuy, ['makaron'])).toBe(1);
 
-    const after = splitByPantry(buildShoppingList(dishes, ['2']), pantry);
+    const after = splitByPantry(buildShoppingList(dishes, once(['2'])), pantry);
     const nextBought = keepListed(
       dropChangedBought(['makaron'], before.toBuy, after.toBuy),
       after.toBuy,
@@ -910,7 +1099,7 @@ describe('splitByPantry', () => {
 
     for (const { dishes, pantry, expectedPantryAfterMove } of scenarios) {
       const selectedIds = dishes.map((dish) => dish.id);
-      const items = buildShoppingList(dishes, selectedIds);
+      const items = buildShoppingList(dishes, once(selectedIds));
       const before = splitByPantry(items, pantry);
       expect(before.toBuy).toHaveLength(1);
       expect(before.atHome).toEqual([]);
@@ -1229,8 +1418,8 @@ describe('dropChangedBought', () => {
       { id: '1', name: 'Naleśniki', ingredients: ['mąka 500 g', 'mleko 500 ml'] },
       { id: '2', name: 'Ciasto', ingredients: ['mąka 250 g', 'cukier 100 g'] },
     ];
-    const before = buildShoppingList(dishes, ['1']);
-    const after = buildShoppingList(dishes, ['1', '2']);
+    const before = buildShoppingList(dishes, once(['1']));
+    const after = buildShoppingList(dishes, once(['1', '2']));
     const bought = ['mąka', 'mleko'];
 
     expect(after.find((item) => item.key === 'mąka')?.amountText).toBe('750 g');
@@ -1243,8 +1432,8 @@ describe('dropChangedBought', () => {
       { id: '1', name: 'Naleśniki', ingredients: ['mąka', 'mleko'] },
       { id: '2', name: 'Sos', ingredients: ['mąka'] },
     ];
-    const before = buildShoppingList(dishes, ['1']);
-    const after = buildShoppingList(dishes, ['1', '2']);
+    const before = buildShoppingList(dishes, once(['1']));
+    const after = buildShoppingList(dishes, once(['1', '2']));
 
     expect(dropChangedBought(['mąka', 'mleko'], before, after)).toEqual([
       'mąka',

@@ -554,7 +554,13 @@ describe('missingIngredients', () => {
     expect(canCook(dishB, pantry)).toBe(true);
 
     const combinedToBuy = splitByPantry(
-      buildShoppingList([dishA, dishB], [dishA.id, dishB.id]),
+      buildShoppingList(
+        [dishA, dishB],
+        new Map([
+          [dishA.id, 1],
+          [dishB.id, 1],
+        ]),
+      ),
       pantry,
     ).toBuy;
     expect(combinedToBuy).toHaveLength(1);
@@ -567,7 +573,7 @@ describe('missingIngredients', () => {
     };
     const singlePantry = ['makaron 250 g', 'sól'];
     const singleToBuy = splitByPantry(
-      buildShoppingList([singleDish], [singleDish.id]),
+      buildShoppingList([singleDish], new Map([[singleDish.id, 1]])),
       singlePantry,
     ).toBuy;
 

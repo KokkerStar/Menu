@@ -15,7 +15,7 @@ describe('renderShoppingList', () => {
 
     expect(container.querySelector('h2')).toBeNull();
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
-      'Zaznacz dania na karcie albo kliknij „Dopisz do listy”.',
+      'Zaznacz dania na karcie, dodaj je do planu tygodnia albo kliknij „Dopisz do listy”.',
     );
     expect(container.querySelector('.shopping-list-clear')).toBeNull();
     expect(container.querySelector('.shopping-list-summary')).toBeNull();
@@ -328,7 +328,7 @@ describe('renderShoppingList', () => {
     expect(container.querySelector('ul')).toBeNull();
     expect(container.querySelector('.shopping-list-clear')).toBeNull();
     expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
-      'Zaznacz dania na karcie albo kliknij „Dopisz do listy”.',
+      'Zaznacz dania na karcie, dodaj je do planu tygodnia albo kliknij „Dopisz do listy”.',
     );
   });
 
@@ -669,5 +669,111 @@ describe('renderShoppingList', () => {
       container.querySelector('.shopping-list-at-home .shopping-list-dishes')
         ?.textContent,
     ).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('shows planned slot count line next to selected count and hides clear button when only planned items exist', () => {
+    const container = document.createElement('div');
+    const items: ShoppingItem[] = [
+      {
+        key: 'makaron',
+        label: 'makaron',
+        amountText: '1 kg',
+        quantities: [{ value: 1000, unit: 'g' }],
+        hasUnspecifiedAmount: false,
+        dishNames: ['Spaghetti ×2'],
+        isCustom: false,
+      },
+    ];
+
+    renderShoppingList(
+      container,
+      items,
+      0,
+      [],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+      },
+      { plannedSlotCount: 2 },
+    );
+
+    expect(
+      container.querySelector('.shopping-list-plan-summary')?.textContent,
+    ).toBe('Z planu tygodnia: 2');
+    expect(container.querySelectorAll('.shopping-list-summary')).toHaveLength(1);
+    expect(container.querySelector('.shopping-list-clear')).toBeNull();
+    expect(container.querySelector('.shopping-list-dishes')?.textContent).toBe(
+      'Spaghetti ×2',
+    );
+
+    renderShoppingList(
+      container,
+      items,
+      1,
+      [],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+      },
+      { plannedSlotCount: 2 },
+    );
+
+    const summaries = Array.from(
+      container.querySelectorAll('.shopping-list-summary'),
+      (el) => el.textContent,
+    );
+    expect(summaries).toEqual(['Wybrane dania: 1', 'Z planu tygodnia: 2']);
+    expect(container.querySelector('.shopping-list-clear')).not.toBeNull();
+  });
+
+  it('shows clear button when planned items and custom items coexist, and shows no-ingredients message when planned dishes have no ingredients', () => {
+    const container = document.createElement('div');
+    const customItem: ShoppingItem = {
+      key: 'kawa',
+      label: 'kawa',
+      amountText: '',
+      quantities: [],
+      hasUnspecifiedAmount: true,
+      dishNames: [],
+      isCustom: true,
+    };
+
+    renderShoppingList(
+      container,
+      [customItem],
+      0,
+      [],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+      },
+      { plannedSlotCount: 3 },
+    );
+
+    expect(
+      container.querySelector('.shopping-list-plan-summary')?.textContent,
+    ).toBe('Z planu tygodnia: 3');
+    expect(container.querySelector('.shopping-list-clear')).not.toBeNull();
+
+    renderShoppingList(
+      container,
+      [],
+      0,
+      [],
+      {
+        onToggleBought: vi.fn(),
+        onClear: vi.fn(),
+        onRemoveCustom: vi.fn(),
+      },
+      { plannedSlotCount: 1 },
+    );
+
+    expect(container.querySelector('.shopping-list-empty')?.textContent).toBe(
+      'Wybrane dania nie mają składników.',
+    );
+    expect(container.querySelector('.shopping-list-clear')).toBeNull();
   });
 });

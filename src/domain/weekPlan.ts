@@ -70,6 +70,11 @@ export function formatSlotTitle(slot: SlotKey): string {
   return `${dayLabel}, ${mealLabel}`;
 }
 
+export function formatSlotLabel(slot: SlotKey): string {
+  const { dayLabel, mealLabel } = getSlotLabels(slot);
+  return `${dayLabel.toLocaleLowerCase('pl')}, ${mealLabel.toLocaleLowerCase('pl')}`;
+}
+
 export function setSlotDish(
   plan: WeekPlan,
   slot: SlotKey,
@@ -134,13 +139,60 @@ export function countDishSlots(plan: WeekPlan, dishId: string): number {
 }
 
 export function hasPlannedDishes(plan: WeekPlan): boolean {
+  return countPlannedSlots(plan) > 0;
+}
+
+export function countPlannedSlots(plan: WeekPlan): number {
+  let count = 0;
   for (const key of ALL_SLOT_KEYS) {
     if (Object.prototype.hasOwnProperty.call(plan, key)) {
       const value = plan[key];
       if (typeof value === 'string' && value.length > 0) {
-        return true;
+        count += 1;
       }
     }
   }
-  return false;
+  return count;
+}
+
+export function countShoppingDishes(
+  plan: WeekPlan,
+  selectedIds: readonly string[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const key of ALL_SLOT_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(plan, key)) {
+      continue;
+    }
+    const dishId = plan[key];
+    if (typeof dishId === 'string' && dishId.length > 0) {
+      counts.set(dishId, (counts.get(dishId) ?? 0) + 1);
+    }
+  }
+
+  for (const dishId of selectedIds) {
+    if (dishId.length > 0 && !counts.has(dishId)) {
+      counts.set(dishId, 1);
+    }
+  }
+
+  return counts;
+}
+
+export function findFirstDishSlot(
+  plan: WeekPlan,
+  dishId: string,
+): SlotKey | null {
+  if (dishId.length === 0) {
+    return null;
+  }
+  for (const key of ALL_SLOT_KEYS) {
+    if (
+      Object.prototype.hasOwnProperty.call(plan, key) &&
+      plan[key] === dishId
+    ) {
+      return key;
+    }
+  }
+  return null;
 }

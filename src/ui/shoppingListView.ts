@@ -1,7 +1,7 @@
 import type { ShoppingItem } from '../domain/shoppingList';
 
 const EMPTY_SELECTION_MESSAGE =
-  'Zaznacz dania na karcie albo kliknij „Dopisz do listy”.';
+  'Zaznacz dania na karcie, dodaj je do planu tygodnia albo kliknij „Dopisz do listy”.';
 const NO_INGREDIENTS_MESSAGE = 'Wybrane dania nie mają składników.';
 const ALL_AT_HOME_MESSAGE = 'Masz w domu wszystko z tej listy.';
 const AT_HOME_HEADING = 'Masz w domu';
@@ -17,6 +17,7 @@ export type ShoppingListHandlers = {
 export type ShoppingListOptions = {
   atHome?: ShoppingItem[];
   errorMessage?: string | null;
+  plannedSlotCount?: number;
 };
 
 function createItemContent(item: ShoppingItem): HTMLSpanElement {
@@ -91,6 +92,7 @@ export function renderShoppingList(
 ): void {
   const atHome = options?.atHome ?? [];
   const errorMessage = options?.errorMessage ?? null;
+  const plannedSlotCount = options?.plannedSlotCount ?? 0;
 
   const hasCustom =
     items.some((item) => item.isCustom) || atHome.some((item) => item.isCustom);
@@ -121,7 +123,7 @@ export function renderShoppingList(
     empty.textContent =
       atHome.length > 0
         ? ALL_AT_HOME_MESSAGE
-        : selectedCount > 0
+        : selectedCount > 0 || plannedSlotCount > 0
           ? NO_INGREDIENTS_MESSAGE
           : EMPTY_SELECTION_MESSAGE;
     children.push(empty);
@@ -152,6 +154,13 @@ export function renderShoppingList(
     summary.className = 'shopping-list-summary';
     summary.textContent = `Wybrane dania: ${selectedCount}`;
     meta.append(summary);
+  }
+
+  if (plannedSlotCount > 0) {
+    const plannedSummary = document.createElement('p');
+    plannedSummary.className = 'shopping-list-summary shopping-list-plan-summary';
+    plannedSummary.textContent = `Z planu tygodnia: ${plannedSlotCount}`;
+    meta.append(plannedSummary);
   }
 
   const progress = document.createElement('p');
