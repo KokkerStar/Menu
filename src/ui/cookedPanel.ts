@@ -8,6 +8,7 @@ export type CookedPanelOptions = {
   items: CookedPanelItem[];
   checkedKeys: string[];
   errorMessage: string | null;
+  clearedSlotLabel?: string | null;
   onToggle: (key: string, checked: boolean) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -76,7 +77,20 @@ export function renderCookedPanel(
   });
 
   actions.append(saveButton, cancelButton);
-  panel.append(heading, list, actions);
+  panel.append(heading, list);
+
+  if (
+    options.clearedSlotLabel !== undefined &&
+    options.clearedSlotLabel !== null &&
+    options.clearedSlotLabel.length > 0
+  ) {
+    const planNote = document.createElement('p');
+    planNote.className = 'cooked-panel-plan-note';
+    planNote.textContent = `W planie zostanie wyczyszczone: ${options.clearedSlotLabel}.`;
+    panel.append(planNote);
+  }
+
+  panel.append(actions);
 
   if (options.errorMessage !== null && options.errorMessage.length > 0) {
     const error = document.createElement('p');

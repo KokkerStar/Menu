@@ -8,6 +8,14 @@ import {
   type SlotKey,
   type WeekPlan,
 } from '../domain/weekPlan';
+import { saveDishes } from '../storage/dishStorage';
+import { loadPantry, savePantry } from '../storage/pantryStorage';
+import {
+  loadShopping,
+  saveShopping,
+  SHOPPING_STORAGE_KEY,
+} from '../storage/shoppingStorage';
+import { loadWeekPlan, saveWeekPlan } from '../storage/weekPlanStorage';
 import { createDialog } from './dialog';
 import { renderDishPicker } from './dishPicker';
 import { installDialogPolyfill } from './testing/dialogPolyfill';
@@ -347,5 +355,233 @@ describe('weekPlan stacked dialogs and focus management', () => {
         '.week-plan-slot-button[data-slot="mon-breakfast"]',
       ),
     );
+  });
+});
+
+describe('WeekPlan and shopping list integration in main.ts', () => {
+  let restorePolyfill: (() => void) | null = null;
+
+  afterEach(() => {
+    restorePolyfill?.();
+    restorePolyfill = null;
+    document.body.replaceChildren();
+    document.head.replaceChildren();
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  async function bootApp() {
+    vi.resetModules();
+    restorePolyfill = installDialogPolyfill();
+    document.body.replaceChildren();
+    const app = document.createElement('div');
+    app.id = 'app';
+    document.body.append(app);
+    await import('../main');
+  }
+
+  it('includes planned dishes on shopping list and badge on startup without writing to localStorage', async () => {
+    const dishes: Dish[] = [
+      { id: 'pasta', name: 'Spaghetti', ingredients: ['makaron 500 g', 'sól'] },
+    ];
+    saveDishes(window.localStorage, dishes);
+    savePantry(window.localStorage, ['makaron 300 g']);
+    saveWeekPlan(window.localStorage, {
+      'mon-lunch': 'pasta',
+      'thu-lunch': 'pasta',
+    });
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    await bootApp();
+
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    const badge = document.querySelector<HTMLElement>('.shopping-trigger-badge');
+    expect(badge?.hidden).toBe(false);
+    expect(badge?.textContent).toBe('2');
+
+    expect(
+      document.querySelector('.shopping-list-plan-summary')?.textContent,
+    ).toBe('Z planu tygodnia: 2');
+    expect(document.querySelector('.shopping-list-clear')).toBeNull();
+
+    const items = Array.from(
+      document.querySelectorAll('.shopping-list-items > li'),
+      (li) => ({
+        ingredient: li.querySelector('.shopping-list-ingredient')?.textContent,
+        amount: li.querySelector('.shopping-list-amount')?.textContent ?? '',
+        dishes: li.querySelector('.shopping-list-dishes')?.textContent ?? '',
+      }),
+    );
+    expect(items).toEqual([
+      { ingredient: 'makaron', amount: '700 g', dishes: 'Spaghetti ×2' },
+      { ingredient: 'sól', amount: '', dishes: 'Spaghetti ×2' },
+    ]);
+  });
+
+  it('updates shopping list, badge, and bought marks on plan change and rolls back on save failure', async () => {
+    const dishes: Dish[] = [
+      { id: 'pasta', name: 'Spaghetti', ingredients: ['makaron 500 g', 'sól'] },
+    ];
+    saveDishes(window.localStorage, dishes);
+    savePantry(window.localStorage, ['makaron 300 g']);
+    saveWeekPlan(window.localStorage, {
+      'mon-lunch': 'pasta',
+      'thu-lunch': 'pasta',
+    });
+    saveShopping(window.localStorage, {
+      dishIds: [],
+      bought: ['makaron', 'sól'],
+      custom: [],
+    });
+
+    await bootApp();
+
+    // Clearing one slot changes makaron 700 g -> 200 g (drops bought), keeps sól bought
+    const clearMonLunch = document.querySelector<HTMLButtonElement>(
+      '.week-plan-slot-clear[data-slot="mon-lunch"]',
+    );
+    clearMonLunch?.click();
+
+    const badge = document.querySelector<HTMLElement>('.shopping-trigger-badge');
+    expect(badge?.textContent).toBe('1');
+    expect(
+      document.querySelector('.shopping-list-plan-summary')?.textContent,
+    ).toBe('Z planu tygodnia: 1');
+
+    const makaronCheckbox = document.querySelector<HTMLInputElement>(
+      '.shopping-list-checkbox[data-item-key="makaron"]',
+    );
+    const solCheckbox = document.querySelector<HTMLInputElement>(
+      '.shopping-list-checkbox[data-item-key="sól"]',
+    );
+    expect(makaronCheckbox?.checked).toBe(false);
+    expect(solCheckbox?.checked).toBe(true);
+    expect(
+      makaronCheckbox
+        ?.closest('li')
+        ?.querySelector('.shopping-list-amount')?.textContent,
+    ).toBe('200 g');
+
+    // Failing save on shopping key rolls back week plan and leaves memory + UI unchanged
+    const originalSetItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === SHOPPING_STORAGE_KEY) {
+        throw new Error('QuotaExceededError');
+      }
+      originalSetItem.call(this, key, value);
+    });
+
+    const clearThuLunch = document.querySelector<HTMLButtonElement>(
+      '.week-plan-slot-clear[data-slot="thu-lunch"]',
+    );
+    clearThuLunch?.click();
+
+    expect(document.querySelector('.week-plan-error')?.textContent).toBe(
+      'Nie udało się zapisać planu w przeglądarce.',
+    );
+    expect(loadWeekPlan(window.localStorage)).toEqual({ 'thu-lunch': 'pasta' });
+    expect(
+      document.querySelector('.shopping-list-plan-summary')?.textContent,
+    ).toBe('Z planu tygodnia: 1');
+    expect(badge?.textContent).toBe('1');
+  });
+
+  it('keeps planned items on clear shopping list and appends plan notice to confirm dialog', async () => {
+    const dishes: Dish[] = [
+      { id: 'pasta', name: 'Spaghetti', ingredients: ['makaron 500 g'] },
+      { id: 'soup', name: 'Zupa', ingredients: ['pomidory'] },
+    ];
+    saveDishes(window.localStorage, dishes);
+    saveWeekPlan(window.localStorage, { 'mon-lunch': 'pasta' });
+    saveShopping(window.localStorage, {
+      dishIds: ['soup'],
+      bought: ['makaron', 'pomidory'],
+      custom: ['kawa'],
+    });
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await bootApp();
+
+    const clearButton = document.querySelector<HTMLButtonElement>(
+      '.shopping-list-clear',
+    );
+    expect(clearButton).not.toBeNull();
+    clearButton?.click();
+
+    expect(confirmSpy).toHaveBeenCalledWith(
+      'Wyczyścić całą listę zakupów, razem z dopisanymi rzeczami? Dania na karcie zostaną. Rzeczy z planu tygodnia zostaną.',
+    );
+
+    // Planned item makaron stays (and keeps bought mark because amount did not change)
+    const keys = Array.from(
+      document.querySelectorAll<HTMLInputElement>('.shopping-list-checkbox'),
+      (cb) => ({ key: cb.dataset.itemKey, checked: cb.checked }),
+    );
+    expect(keys).toEqual([{ key: 'makaron', checked: true }]);
+    expect(document.querySelector('.shopping-list-clear')).toBeNull();
+    expect(loadWeekPlan(window.localStorage)).toEqual({ 'mon-lunch': 'pasta' });
+  });
+
+  it('announces and clears first planned slot on Ugotowane and refreshes open cooked panel after plan change', async () => {
+    const dishes: Dish[] = [
+      { id: 'pasta', name: 'Spaghetti', ingredients: ['makaron 500 g'] },
+    ];
+    saveDishes(window.localStorage, dishes);
+    savePantry(window.localStorage, ['makaron 500 g']);
+    saveWeekPlan(window.localStorage, {
+      'mon-lunch': 'pasta',
+      'wed-dinner': 'pasta',
+    });
+    saveShopping(window.localStorage, {
+      dishIds: ['pasta'],
+      bought: [],
+      custom: [],
+    });
+
+    await bootApp();
+
+    // Open Ugotowane panel -> announces poniedziałek, obiad
+    document
+      .querySelector<HTMLButtonElement>('.dish-cooked-button')
+      ?.click();
+    expect(
+      document.querySelector('.cooked-panel-plan-note')?.textContent,
+    ).toBe('W planie zostanie wyczyszczone: poniedziałek, obiad.');
+
+    // Clear mon-lunch while panel is open -> panel updates to środa, kolacja
+    document
+      .querySelector<HTMLButtonElement>(
+        '.week-plan-slot-clear[data-slot="mon-lunch"]',
+      )
+      ?.click();
+    expect(
+      document.querySelector('.cooked-panel-plan-note')?.textContent,
+    ).toBe('W planie zostanie wyczyszczone: środa, kolacja.');
+
+    // Save Ugotowane (checking makaron as used up) -> clears wed-dinner, unselects dish, removes makaron from pantry
+    const cookedCheckbox = document.querySelector<HTMLInputElement>(
+      '.cooked-panel-checkbox[data-item-key="makaron"]',
+    );
+    cookedCheckbox?.click();
+    document
+      .querySelector<HTMLButtonElement>('.cooked-panel-save')
+      ?.click();
+
+    expect(loadWeekPlan(window.localStorage)).toEqual({});
+    expect(loadPantry(window.localStorage)).toEqual([]);
+    expect(loadShopping(window.localStorage)).toEqual({
+      dishIds: [],
+      bought: [],
+      custom: [],
+    });
+    expect(document.querySelector('.shopping-list-items')).toBeNull();
+    expect(
+      document.querySelector<HTMLElement>('.shopping-trigger-badge')?.hidden,
+    ).toBe(true);
   });
 });

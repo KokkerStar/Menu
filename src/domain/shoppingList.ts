@@ -41,17 +41,19 @@ export function ingredientKey(ingredient: string): string {
 
 export function buildShoppingList(
   dishes: Dish[],
-  selectedIds: string[],
+  dishCounts: ReadonlyMap<string, number>,
   custom: string[] = [],
 ): ShoppingItem[] {
-  const selectedIdSet = new Set(selectedIds);
   const itemsByKey = new Map<string, ShoppingAccumulator>();
 
   for (const dish of dishes) {
-    if (!selectedIdSet.has(dish.id)) {
+    const rawCount = dishCounts.get(dish.id) ?? 0;
+    const count = Math.floor(rawCount);
+    if (!Number.isFinite(count) || count <= 0) {
       continue;
     }
 
+    const dishLabel = count > 1 ? `${dish.name} ×${count}` : dish.name;
     const seenInDish = new Set<string>();
     for (const rawIngredient of dish.ingredients) {
       const parsed = parseIngredient(rawIngredient);
@@ -65,7 +67,7 @@ export function buildShoppingList(
         existing = {
           key,
           label: parsed.name,
-          dishNames: [dish.name],
+          dishNames: [dishLabel],
           isCustom: false,
           quantities: [],
           hasUnspecifiedAmount: false,
@@ -73,12 +75,15 @@ export function buildShoppingList(
         itemsByKey.set(key, existing);
         seenInDish.add(key);
       } else if (!seenInDish.has(key)) {
-        existing.dishNames.push(dish.name);
+        existing.dishNames.push(dishLabel);
         seenInDish.add(key);
       }
 
       if (parsed.quantity !== null) {
-        existing.quantities.push(parsed.quantity);
+        existing.quantities.push({
+          value: Number((parsed.quantity.value * count).toPrecision(12)),
+          unit: parsed.quantity.unit,
+        });
       } else {
         existing.hasUnspecifiedAmount = true;
       }

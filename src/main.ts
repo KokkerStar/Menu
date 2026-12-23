@@ -30,7 +30,12 @@ import { normalizeTheme, type ThemeSettings } from './domain/theme';
 import {
   clearSlot,
   countDishSlots,
+  countPlannedSlots,
+  countShoppingDishes,
+  findFirstDishSlot,
+  formatSlotLabel,
   formatSlotTitle,
+  hasPlannedDishes,
   keepExistingDishes,
   setSlotDish,
   type SlotKey,
@@ -165,9 +170,14 @@ if (app) {
     targetSelectedIds: string[] = selectedIds,
     targetCustom: string[] = customItems,
     targetPantry: string[] = pantry,
+    targetWeekPlan: WeekPlan = weekPlan,
   ) =>
     splitByPantry(
-      buildShoppingList(targetDishes, targetSelectedIds, targetCustom),
+      buildShoppingList(
+        targetDishes,
+        countShoppingDishes(targetWeekPlan, targetSelectedIds),
+        targetCustom,
+      ),
       targetPantry,
     );
 
@@ -176,6 +186,7 @@ if (app) {
     selectedIds,
     customItems,
     pantry,
+    weekPlan,
   );
   let bought = keepListed(initialShopping.bought, initialSplit.toBuy);
   let shoppingNeedsBoughtSync = !sameStringList(initialShopping.bought, bought);
@@ -335,6 +346,45 @@ if (app) {
     }
   });
 
+  const commitWeekPlanChange = (
+    nextWeekPlan: WeekPlan,
+  ): { toBuy: ShoppingItem[]; atHome: ShoppingItem[] } | null => {
+    const beforeSplit = getSplitShoppingList();
+    const nextSplit = getSplitShoppingList(
+      dishes,
+      selectedIds,
+      customItems,
+      pantry,
+      nextWeekPlan,
+    );
+    const nextBought = keepListed(
+      dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+      nextSplit.toBuy,
+    );
+    const saved = saveAllOrNothing(
+      window.localStorage,
+      [WEEK_PLAN_STORAGE_KEY, SHOPPING_STORAGE_KEY],
+      () => {
+        saveWeekPlan(window.localStorage, nextWeekPlan);
+        saveShopping(window.localStorage, {
+          dishIds: selectedIds,
+          bought: nextBought,
+          custom: customItems,
+        });
+      },
+    );
+    if (!saved) {
+      return null;
+    }
+
+    weekPlan = nextWeekPlan;
+    bought = nextBought;
+    weekPlanError = null;
+    shoppingError = null;
+    shoppingNeedsBoughtSync = false;
+    return nextSplit;
+  };
+
   const openDishPicker = (slot: SlotKey): void => {
     if (weekPlanError !== null) {
       weekPlanError = null;
@@ -363,9 +413,8 @@ if (app) {
           return;
         }
         const nextWeekPlan = setSlotDish(weekPlan, targetSlot, dishId);
-        try {
-          saveWeekPlan(window.localStorage, nextWeekPlan);
-        } catch {
+        const nextSplit = commitWeekPlanChange(nextWeekPlan);
+        if (nextSplit === null) {
           weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
           updateWeekPlan();
           activePickerSlot = null;
@@ -373,9 +422,11 @@ if (app) {
           focusWeekPlanSlot(targetSlot);
           return;
         }
-        weekPlan = nextWeekPlan;
-        weekPlanError = null;
         updateWeekPlan();
+        updateShoppingList(nextSplit);
+        if (cookingDishId !== null) {
+          updateMenu();
+        }
         activePickerSlot = null;
         dishPickerDialog.close();
         focusWeekPlanSlot(targetSlot);
@@ -400,9 +451,8 @@ if (app) {
         },
         onClearSlot: (slot) => {
           const nextWeekPlan = clearSlot(weekPlan, slot);
-          try {
-            saveWeekPlan(window.localStorage, nextWeekPlan);
-          } catch {
+          const nextSplit = commitWeekPlanChange(nextWeekPlan);
+          if (nextSplit === null) {
             weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
             updateWeekPlan();
             const retryButton = Array.from(
@@ -417,9 +467,11 @@ if (app) {
             }
             return;
           }
-          weekPlan = nextWeekPlan;
-          weekPlanError = null;
           updateWeekPlan();
+          updateShoppingList(nextSplit);
+          if (cookingDishId !== null) {
+            updateMenu();
+          }
           focusWeekPlanSlot(slot);
         },
         onClearPlan: () => {
@@ -427,9 +479,8 @@ if (app) {
             return;
           }
           const nextWeekPlan: WeekPlan = {};
-          try {
-            saveWeekPlan(window.localStorage, nextWeekPlan);
-          } catch {
+          const nextSplit = commitWeekPlanChange(nextWeekPlan);
+          if (nextSplit === null) {
             weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
             updateWeekPlan();
             const clearButton =
@@ -443,9 +494,11 @@ if (app) {
             }
             return;
           }
-          weekPlan = nextWeekPlan;
-          weekPlanError = null;
           updateWeekPlan();
+          updateShoppingList(nextSplit);
+          if (cookingDishId !== null) {
+            updateMenu();
+          }
           focusWeekPlanSlot();
         },
       },
@@ -688,32 +741,49 @@ if (app) {
           }
         },
         onClear: () => {
-          if (!window.confirm(CLEAR_SHOPPING_CONFIRM_MESSAGE)) {
+          const confirmMessage = hasPlannedDishes(weekPlan)
+            ? `${CLEAR_SHOPPING_CONFIRM_MESSAGE} Rzeczy z planu tygodnia zostaną.`
+            : CLEAR_SHOPPING_CONFIRM_MESSAGE;
+          if (!window.confirm(confirmMessage)) {
             return;
           }
+          const beforeSplit = getSplitShoppingList();
+          const nextSelectedIds: string[] = [];
+          const nextCustom: string[] = [];
+          const nextSplit = getSplitShoppingList(
+            dishes,
+            nextSelectedIds,
+            nextCustom,
+            pantry,
+            weekPlan,
+          );
+          const nextBought = keepListed(
+            dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
+            nextSplit.toBuy,
+          );
           try {
             saveShopping(window.localStorage, {
-              dishIds: [],
-              bought: [],
-              custom: [],
+              dishIds: nextSelectedIds,
+              bought: nextBought,
+              custom: nextCustom,
             });
           } catch {
             shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
-            updateShoppingList();
+            updateShoppingList(beforeSplit);
             const clearButton = shoppingListContainer.querySelector<HTMLButtonElement>(
               '.shopping-list-clear',
             );
             (clearButton ?? shoppingAddTrigger).focus();
             return;
           }
-          selectedIds = [];
-          bought = [];
-          customItems = [];
+          selectedIds = nextSelectedIds;
+          bought = nextBought;
+          customItems = nextCustom;
           dishError = null;
           shoppingError = null;
           shoppingNeedsBoughtSync = false;
           updateMenu();
-          updateShoppingList({ toBuy: [], atHome: [] });
+          updateShoppingList(nextSplit);
           shoppingAddTrigger.focus();
         },
         onMoveBoughtToPantry: () => {
@@ -733,13 +803,6 @@ if (app) {
           }
           const nextBought: string[] = [];
 
-          let previousRawPantry: string | null | undefined;
-          try {
-            previousRawPantry = window.localStorage.getItem(PANTRY_STORAGE_KEY);
-          } catch {
-            previousRawPantry = undefined;
-          }
-
           const focusMoveButtonOnError = () => {
             const moveButton = shoppingListContainer.querySelector<HTMLButtonElement>(
               '.shopping-list-move-to-pantry',
@@ -747,36 +810,19 @@ if (app) {
             (moveButton ?? shoppingAddTrigger).focus();
           };
 
-          try {
-            savePantry(window.localStorage, nextPantry);
-          } catch {
-            shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
-            updateShoppingList(currentSplit);
-            focusMoveButtonOnError();
-            return;
-          }
-
-          try {
-            saveShopping(window.localStorage, {
-              dishIds: selectedIds,
-              bought: nextBought,
-              custom: nextCustom,
-            });
-          } catch {
-            try {
-              if (previousRawPantry === null) {
-                window.localStorage.removeItem(PANTRY_STORAGE_KEY);
-              } else if (previousRawPantry !== undefined) {
-                window.localStorage.setItem(
-                  PANTRY_STORAGE_KEY,
-                  previousRawPantry,
-                );
-              } else {
-                savePantry(window.localStorage, pantry);
-              }
-            } catch {
-              // Ignore rollback storage failure
-            }
+          const saved = saveAllOrNothing(
+            window.localStorage,
+            [PANTRY_STORAGE_KEY, SHOPPING_STORAGE_KEY],
+            () => {
+              savePantry(window.localStorage, nextPantry);
+              saveShopping(window.localStorage, {
+                dishIds: selectedIds,
+                bought: nextBought,
+                custom: nextCustom,
+              });
+            },
+          );
+          if (!saved) {
             shoppingError = SAVE_SHOPPING_ERROR_MESSAGE;
             updateShoppingList(currentSplit);
             focusMoveButtonOnError();
@@ -799,6 +845,7 @@ if (app) {
       {
         atHome: split.atHome,
         errorMessage: shoppingError,
+        plannedSlotCount: countPlannedSlots(weekPlan),
       },
     );
   };
@@ -808,11 +855,15 @@ if (app) {
     dish: Dish,
   ) => {
     const items = pantryItemsForDish(dish, pantry);
+    const plannedSlot = findFirstDishSlot(weekPlan, dish.id);
+    const clearedSlotLabel =
+      plannedSlot !== null ? formatSlotLabel(plannedSlot) : null;
     renderCookedPanel(panelContainer, {
       dishName: dish.name,
       items,
       checkedKeys: cookedCheckedKeys,
       errorMessage: cookedError,
+      clearedSlotLabel,
       onToggle: (key, checked) => {
         if (checked) {
           if (!cookedCheckedKeys.includes(key)) {
@@ -860,20 +911,29 @@ if (app) {
           targetDishId,
           false,
         );
+        const slotToClear = findFirstDishSlot(weekPlan, targetDishId);
+        const nextWeekPlan =
+          slotToClear !== null ? clearSlot(weekPlan, slotToClear) : weekPlan;
         const nextSplit = getSplitShoppingList(
           dishes,
           nextSelectedIds,
           customItems,
           nextPantry,
+          nextWeekPlan,
         );
         const nextBought = keepListed(
           dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
           nextSplit.toBuy,
         );
 
+        const keysToSave =
+          slotToClear !== null
+            ? [PANTRY_STORAGE_KEY, SHOPPING_STORAGE_KEY, WEEK_PLAN_STORAGE_KEY]
+            : [PANTRY_STORAGE_KEY, SHOPPING_STORAGE_KEY];
+
         const saved = saveAllOrNothing(
           window.localStorage,
-          [PANTRY_STORAGE_KEY, SHOPPING_STORAGE_KEY],
+          keysToSave,
           () => {
             savePantry(window.localStorage, nextPantry);
             saveShopping(window.localStorage, {
@@ -881,6 +941,9 @@ if (app) {
               bought: nextBought,
               custom: customItems,
             });
+            if (slotToClear !== null) {
+              saveWeekPlan(window.localStorage, nextWeekPlan);
+            }
           },
         );
         if (!saved) {
@@ -895,15 +958,20 @@ if (app) {
         pantry = nextPantry;
         selectedIds = nextSelectedIds;
         bought = nextBought;
+        weekPlan = nextWeekPlan;
         dishError = null;
         pantryError = null;
         shoppingError = null;
+        weekPlanError = null;
         shoppingNeedsBoughtSync = false;
         closeCookedPanel();
         updatePantry();
         syncAvailabilityFilter();
         updateMenu();
         updateShoppingList(nextSplit);
+        if (slotToClear !== null) {
+          updateWeekPlan();
+        }
 
         const targetArticle = findDishArticle(targetDishId);
         if (targetArticle) {
@@ -1006,6 +1074,7 @@ if (app) {
             nextSelectedIds,
             customItems,
             pantry,
+            nextWeekPlan,
           );
           const nextBought = keepListed(
             dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),
@@ -1422,6 +1491,7 @@ if (app) {
           nextSelectedIds,
           nextCustom,
           nextPantry,
+          nextWeekPlan,
         );
         const nextBought = keepListed(parsed.shopping.bought, nextSplit.toBuy);
 
@@ -1486,6 +1556,7 @@ if (app) {
         nextSelectedIds,
         customItems,
         pantry,
+        nextWeekPlan,
       );
       const nextBought = keepListed(
         dropChangedBought(bought, beforeSplit.toBuy, nextSplit.toBuy),

@@ -177,7 +177,7 @@ export function missingIngredients(dish: Dish, pantry: string[]): string[] {
   }
 
   const { toBuy } = splitByPantry(
-    buildShoppingList([dish], [dish.id]),
+    buildShoppingList([dish], new Map([[dish.id, 1]])),
     pantry,
   );
 
