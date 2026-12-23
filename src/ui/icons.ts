@@ -93,3 +93,26 @@ export function createFridgeIcon(): SVGSVGElement {
   );
   return svg;
 }
+
+export function createCalendarIcon(): SVGSVGElement {
+  const svg = createIconSvg();
+
+  const frame = document.createElementNS(SVG_NS, 'rect');
+  frame.setAttribute('x', '3');
+  frame.setAttribute('y', '4.5');
+  frame.setAttribute('width', '18');
+  frame.setAttribute('height', '16.5');
+  frame.setAttribute('rx', '2.5');
+
+  svg.append(
+    frame,
+    createLine('8', '2.5', '8', '6.5'),
+    createLine('16', '2.5', '16', '6.5'),
+    createLine('3', '9.5', '21', '9.5'),
+    createLine('7.5', '13.5', '10', '13.5'),
+    createLine('14', '13.5', '16.5', '13.5'),
+    createLine('7.5', '17', '10', '17'),
+    createLine('14', '17', '16.5', '17'),
+  );
+  return svg;
+}

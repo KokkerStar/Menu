@@ -27,6 +27,15 @@ import {
   type ShoppingItem,
 } from './domain/shoppingList';
 import { normalizeTheme, type ThemeSettings } from './domain/theme';
+import {
+  clearSlot,
+  countDishSlots,
+  formatSlotTitle,
+  keepExistingDishes,
+  setSlotDish,
+  type SlotKey,
+  type WeekPlan,
+} from './domain/weekPlan';
 import { loadDishes, saveDishes, STORAGE_KEY } from './storage/dishStorage';
 import {
   loadPantry,
@@ -40,6 +49,11 @@ import {
   SHOPPING_STORAGE_KEY,
 } from './storage/shoppingStorage';
 import { loadTheme, saveTheme } from './storage/themeStorage';
+import {
+  loadWeekPlan,
+  saveWeekPlan,
+  WEEK_PLAN_STORAGE_KEY,
+} from './storage/weekPlanStorage';
 import { renderAddDishForm } from './ui/addDishForm';
 import {
   applyTheme,
@@ -51,6 +65,7 @@ import { renderBackupPanel } from './ui/backupPanel';
 import { renderCookedPanel } from './ui/cookedPanel';
 import { renderCustomItemForm } from './ui/customItemForm';
 import { createDialog } from './ui/dialog';
+import { renderDishPicker } from './ui/dishPicker';
 import { downloadTextFile } from './ui/downloadTextFile';
 import { renderEditDishForm, type EditDishDraft } from './ui/editDishForm';
 import {
@@ -63,6 +78,7 @@ import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
 import { renderShoppingList } from './ui/shoppingListView';
 import { renderThemePanel } from './ui/themePanel';
+import { renderWeekPlan } from './ui/weekPlanView';
 
 const EMPTY_SEARCH_MESSAGE = 'Brak dań pasujących do wyszukiwania.';
 const EMPTY_AVAILABILITY_MESSAGE =
@@ -73,10 +89,13 @@ const SAVE_COOKED_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądar
 const SAVE_DISH_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
+const SAVE_WEEK_PLAN_ERROR_MESSAGE =
+  'Nie udało się zapisać planu w przeglądarce.';
 const SAVE_THEME_ERROR_MESSAGE =
   'Nie udało się zapisać wyglądu w przeglądarce.';
 const CLEAR_SHOPPING_CONFIRM_MESSAGE =
   'Wyczyścić całą listę zakupów, razem z dopisanymi rzeczami? Dania na karcie zostaną.';
+const CLEAR_WEEK_PLAN_CONFIRM_MESSAGE = 'Wyczyścić cały plan tygodnia?';
 
 let systemPrefersDark = getSystemPrefersDark(window);
 let themeSettings: ThemeSettings;
@@ -136,6 +155,7 @@ if (app) {
   const initialShopping = loadShopping(window.localStorage);
   let selectedIds = keepExisting(initialShopping.dishIds, dishes);
   let customItems = initialShopping.custom;
+  let weekPlan = keepExistingDishes(loadWeekPlan(window.localStorage), dishes);
 
   const sameStringList = (a: string[], b: string[]): boolean =>
     a.length === b.length && a.every((item, index) => item === b[index]);
@@ -161,6 +181,8 @@ if (app) {
   let shoppingNeedsBoughtSync = !sameStringList(initialShopping.bought, bought);
   let shoppingError: string | null = null;
   let pantryError: string | null = null;
+  let weekPlanError: string | null = null;
+  let activePickerSlot: SlotKey | null = null;
   let headerActions: HeaderActionsHandle | null = null;
 
   let query = '';
@@ -254,6 +276,182 @@ if (app) {
     initialFocus: '.pantry-add-trigger',
   });
   pantryDialog.body.append(pantrySection);
+
+  const weekPlanSection = document.createElement('section');
+  weekPlanSection.className = 'week-plan-section';
+  weekPlanSection.setAttribute('aria-label', 'Plan tygodnia');
+
+  const weekPlanDialog = createDialog({
+    id: 'week-plan-dialog',
+    title: 'Plan tygodnia',
+    initialFocus: '.week-plan-slot-button',
+  });
+  weekPlanDialog.element.classList.add('week-plan-dialog');
+  weekPlanDialog.body.append(weekPlanSection);
+
+  const dishPickerDialog = createDialog({
+    id: 'dish-picker-dialog',
+    title: 'Wybierz danie',
+    initialFocus: '#dish-picker-search',
+  });
+  dishPickerDialog.element.classList.add('dish-picker-dialog');
+  const dishPickerTitle =
+    dishPickerDialog.element.querySelector<HTMLHeadingElement>(
+      '.app-dialog-title',
+    );
+
+  const focusWeekPlanSlot = (slot?: SlotKey): void => {
+    if (!weekPlanDialog.element.open) {
+      return;
+    }
+    const buttons = Array.from(
+      weekPlanSection.querySelectorAll<HTMLButtonElement>(
+        '.week-plan-slot-button',
+      ),
+    );
+    const target =
+      slot !== undefined
+        ? buttons.find((button) => button.dataset.slot === slot)
+        : buttons[0];
+    (target ?? buttons[0])?.focus();
+  };
+
+  dishPickerDialog.element.addEventListener('close', () => {
+    if (dishPickerDialog.element.open) {
+      return;
+    }
+    const slotToFocus = activePickerSlot;
+    activePickerSlot = null;
+    if (slotToFocus === null || !weekPlanDialog.element.open) {
+      return;
+    }
+    const activeElement = document.activeElement;
+    const focusInsideWeekPlan =
+      activeElement !== null &&
+      activeElement !== weekPlanDialog.element &&
+      weekPlanDialog.element.contains(activeElement);
+    if (!focusInsideWeekPlan) {
+      focusWeekPlanSlot(slotToFocus);
+    }
+  });
+
+  const openDishPicker = (slot: SlotKey): void => {
+    if (weekPlanError !== null) {
+      weekPlanError = null;
+      updateWeekPlan();
+    }
+    focusWeekPlanSlot(slot);
+    activePickerSlot = slot;
+    if (dishPickerTitle) {
+      dishPickerTitle.textContent = formatSlotTitle(slot);
+    }
+    renderDishPicker(dishPickerDialog.body, dishes, {
+      currentDishId: weekPlan[slot] ?? null,
+      onSelect: (dishId) => {
+        const targetSlot = activePickerSlot;
+        if (targetSlot === null) {
+          return;
+        }
+        if (weekPlan[targetSlot] === dishId) {
+          if (weekPlanError !== null) {
+            weekPlanError = null;
+            updateWeekPlan();
+          }
+          activePickerSlot = null;
+          dishPickerDialog.close();
+          focusWeekPlanSlot(targetSlot);
+          return;
+        }
+        const nextWeekPlan = setSlotDish(weekPlan, targetSlot, dishId);
+        try {
+          saveWeekPlan(window.localStorage, nextWeekPlan);
+        } catch {
+          weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
+          updateWeekPlan();
+          activePickerSlot = null;
+          dishPickerDialog.close();
+          focusWeekPlanSlot(targetSlot);
+          return;
+        }
+        weekPlan = nextWeekPlan;
+        weekPlanError = null;
+        updateWeekPlan();
+        activePickerSlot = null;
+        dishPickerDialog.close();
+        focusWeekPlanSlot(targetSlot);
+      },
+    });
+    dishPickerDialog.open();
+    if (dishes.length === 0) {
+      dishPickerDialog.element
+        .querySelector<HTMLButtonElement>('.app-dialog-close')
+        ?.focus();
+    }
+  };
+
+  const updateWeekPlan = (): void => {
+    renderWeekPlan(
+      weekPlanSection,
+      weekPlan,
+      dishes,
+      {
+        onSelectSlot: (slot) => {
+          openDishPicker(slot);
+        },
+        onClearSlot: (slot) => {
+          const nextWeekPlan = clearSlot(weekPlan, slot);
+          try {
+            saveWeekPlan(window.localStorage, nextWeekPlan);
+          } catch {
+            weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
+            updateWeekPlan();
+            const retryButton = Array.from(
+              weekPlanSection.querySelectorAll<HTMLButtonElement>(
+                '.week-plan-slot-clear',
+              ),
+            ).find((button) => button.dataset.slot === slot);
+            if (retryButton) {
+              retryButton.focus();
+            } else {
+              focusWeekPlanSlot(slot);
+            }
+            return;
+          }
+          weekPlan = nextWeekPlan;
+          weekPlanError = null;
+          updateWeekPlan();
+          focusWeekPlanSlot(slot);
+        },
+        onClearPlan: () => {
+          if (!window.confirm(CLEAR_WEEK_PLAN_CONFIRM_MESSAGE)) {
+            return;
+          }
+          const nextWeekPlan: WeekPlan = {};
+          try {
+            saveWeekPlan(window.localStorage, nextWeekPlan);
+          } catch {
+            weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
+            updateWeekPlan();
+            const clearButton =
+              weekPlanSection.querySelector<HTMLButtonElement>(
+                '.week-plan-clear',
+              );
+            if (clearButton) {
+              clearButton.focus();
+            } else {
+              focusWeekPlanSlot();
+            }
+            return;
+          }
+          weekPlan = nextWeekPlan;
+          weekPlanError = null;
+          updateWeekPlan();
+          focusWeekPlanSlot();
+        },
+      },
+      { errorMessage: weekPlanError },
+    );
+  };
 
   const availabilityFilter = renderAvailabilityFilter(
     availabilityFilterContainer,
@@ -791,12 +989,18 @@ if (app) {
           if (!dish) {
             return;
           }
-          if (!window.confirm(`Usunąć „${dish.name}”?`)) {
+          const plannedSlotsCount = countDishSlots(weekPlan, id);
+          const confirmMessage =
+            plannedSlotsCount > 0
+              ? `Usunąć „${dish.name}”? Zniknie też z planu tygodnia (pola: ${plannedSlotsCount}).`
+              : `Usunąć „${dish.name}”?`;
+          if (!window.confirm(confirmMessage)) {
             return;
           }
           const beforeSplit = getSplitShoppingList();
           const nextDishes = removeDish(dishes, id);
           const nextSelectedIds = keepExisting(selectedIds, nextDishes);
+          const nextWeekPlan = keepExistingDishes(weekPlan, nextDishes);
           const nextSplit = getSplitShoppingList(
             nextDishes,
             nextSelectedIds,
@@ -810,7 +1014,7 @@ if (app) {
 
           const saved = saveAllOrNothing(
             window.localStorage,
-            [STORAGE_KEY, SHOPPING_STORAGE_KEY],
+            [STORAGE_KEY, SHOPPING_STORAGE_KEY, WEEK_PLAN_STORAGE_KEY],
             () => {
               saveDishes(window.localStorage, nextDishes);
               saveShopping(window.localStorage, {
@@ -818,6 +1022,7 @@ if (app) {
                 bought: nextBought,
                 custom: customItems,
               });
+              saveWeekPlan(window.localStorage, nextWeekPlan);
             },
           );
           if (!saved) {
@@ -835,6 +1040,7 @@ if (app) {
           dishes = nextDishes;
           selectedIds = nextSelectedIds;
           bought = nextBought;
+          weekPlan = nextWeekPlan;
           if (editingId === id) {
             editingId = null;
             editDraft = null;
@@ -844,9 +1050,11 @@ if (app) {
           }
           dishError = null;
           shoppingError = null;
+          weekPlanError = null;
           shoppingNeedsBoughtSync = false;
           updateMenu();
           updateShoppingList(nextSplit);
+          updateWeekPlan();
         },
       },
       {
@@ -960,6 +1168,7 @@ if (app) {
             shoppingNeedsBoughtSync = false;
             updateMenu();
             updateShoppingList(nextSplit);
+            updateWeekPlan();
             return null;
           },
           () => {
@@ -998,6 +1207,7 @@ if (app) {
   renderRandomPick(randomPickContainer, getVisibleDishes);
   updateMenu();
   updateShoppingList(initialSplit);
+  updateWeekPlan();
 
   const shoppingCustomDialog = createDialog({
     id: 'shopping-custom-dialog',
@@ -1112,6 +1322,7 @@ if (app) {
 
     dishes = nextDishes;
     updateMenu();
+    updateWeekPlan();
     addDishDialog.close();
     addDishStatus.textContent = `Dodano danie: ${newDish.name}.`;
     addDishStatus.hidden = false;
@@ -1205,6 +1416,7 @@ if (app) {
         const nextPantry = parsed.pantry;
         const nextSelectedIds = keepExisting(parsed.shopping.dishIds, nextDishes);
         const nextCustom = parsed.shopping.custom;
+        const nextWeekPlan = keepExistingDishes(weekPlan, nextDishes);
         const nextSplit = getSplitShoppingList(
           nextDishes,
           nextSelectedIds,
@@ -1215,7 +1427,12 @@ if (app) {
 
         const saved = saveAllOrNothing(
           window.localStorage,
-          [STORAGE_KEY, PANTRY_STORAGE_KEY, SHOPPING_STORAGE_KEY],
+          [
+            STORAGE_KEY,
+            PANTRY_STORAGE_KEY,
+            SHOPPING_STORAGE_KEY,
+            WEEK_PLAN_STORAGE_KEY,
+          ],
           () => {
             saveDishes(window.localStorage, nextDishes);
             savePantry(window.localStorage, nextPantry);
@@ -1224,6 +1441,7 @@ if (app) {
               bought: nextBought,
               custom: nextCustom,
             });
+            saveWeekPlan(window.localStorage, nextWeekPlan);
           },
         );
         if (!saved) {
@@ -1235,17 +1453,20 @@ if (app) {
         selectedIds = nextSelectedIds;
         customItems = nextCustom;
         bought = nextBought;
+        weekPlan = nextWeekPlan;
         editingId = null;
         editDraft = null;
         closeCookedPanel();
         dishError = null;
         pantryError = null;
         shoppingError = null;
+        weekPlanError = null;
         shoppingNeedsBoughtSync = false;
         updatePantry();
         syncAvailabilityFilter();
         updateMenu();
         updateShoppingList(nextSplit);
+        updateWeekPlan();
         return `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów.`;
       }
 
@@ -1259,6 +1480,7 @@ if (app) {
       const beforeSplit = getSplitShoppingList();
       const nextDishes = parsed.dishes;
       const nextSelectedIds = keepExisting(selectedIds, nextDishes);
+      const nextWeekPlan = keepExistingDishes(weekPlan, nextDishes);
       const nextSplit = getSplitShoppingList(
         nextDishes,
         nextSelectedIds,
@@ -1272,7 +1494,7 @@ if (app) {
 
       const saved = saveAllOrNothing(
         window.localStorage,
-        [STORAGE_KEY, SHOPPING_STORAGE_KEY],
+        [STORAGE_KEY, SHOPPING_STORAGE_KEY, WEEK_PLAN_STORAGE_KEY],
         () => {
           saveDishes(window.localStorage, nextDishes);
           saveShopping(window.localStorage, {
@@ -1280,6 +1502,7 @@ if (app) {
             bought: nextBought,
             custom: customItems,
           });
+          saveWeekPlan(window.localStorage, nextWeekPlan);
         },
       );
       if (!saved) {
@@ -1289,17 +1512,20 @@ if (app) {
       dishes = nextDishes;
       selectedIds = nextSelectedIds;
       bought = nextBought;
+      weekPlan = nextWeekPlan;
       editingId = null;
       editDraft = null;
       closeCookedPanel();
       dishError = null;
       pantryError = null;
       shoppingError = null;
+      weekPlanError = null;
       shoppingNeedsBoughtSync = false;
       updatePantry();
       syncAvailabilityFilter();
       updateMenu();
       updateShoppingList(nextSplit);
+      updateWeekPlan();
       return `Wczytano dania: ${nextDishes.length}. Starsza kopia zawiera tylko dania.`;
     },
   });
@@ -1315,6 +1541,13 @@ if (app) {
         addDishStatus.textContent = '';
         addDishStatus.hidden = true;
         addDishDialog.open();
+      },
+      onOpenWeekPlan: () => {
+        if (weekPlanError !== null) {
+          weekPlanError = null;
+          updateWeekPlan();
+        }
+        weekPlanDialog.open();
       },
       onOpenShopping: () => {
         if (shoppingError !== null) {
@@ -1340,6 +1573,8 @@ if (app) {
   page.append(
     card,
     addDishDialog.element,
+    weekPlanDialog.element,
+    dishPickerDialog.element,
     shoppingDialog.element,
     pantryDialog.element,
     shoppingCustomDialog.element,
