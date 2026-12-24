@@ -16,8 +16,8 @@ export type MissingReason = 'no-product' | 'no-amount' | 'no-conversion';
 export type MissingIngredient = {
   name: string;
   reason: MissingReason;
-  /** Przy `no-conversion`: jednostka z przepisu i jednostka produktu. */
-  conversion?: { from: Quantity['unit']; to: ProductBasis };
+  /** Przy `no-conversion`: jednostka z przepisu, jednostka produktu i produkt. */
+  conversion?: { from: Quantity['unit']; to: ProductBasis; productId: string };
 };
 
 export type DishNutrition = {
@@ -29,12 +29,26 @@ export type DishNutrition = {
   missing: MissingIngredient[];
 };
 
-export type NutritionText = {
-  summary: string;
-  missing: string | null;
+export type MissingAction =
+  | { kind: 'add-product'; name: string }
+  | { kind: 'add-conversion'; productId: string; unit: CountUnit };
+
+export type MissingItem = {
+  /** Nazwa składnika, jedna w daniu. */
+  name: string;
+  text: string;
+  /** Co można uzupełnić w słowniku. Null, gdy trzeba poprawić danie. */
+  action: MissingAction | null;
+  /** Nazwa działania dla czytnika ekranu. */
+  actionLabel: string | null;
 };
 
-const NO_DATA_TEXT = 'Brak danych kcal';
+export type NutritionText = {
+  /** Null, gdy nic nie policzono i zostaje sama lista braków. */
+  summary: string | null;
+  missing: MissingItem[];
+};
+
 const MACROS: ReadonlyArray<{ field: MacroField; label: string }> = [
   { field: 'protein', label: 'białko' },
   { field: 'fat', label: 'tłuszcz' },
@@ -103,7 +117,11 @@ export function calculateDishNutrition(
     if (amount === null) {
       addMissing({
         reason: 'no-conversion',
-        conversion: { from: quantity.unit, to: product.basis },
+        conversion: {
+          from: quantity.unit,
+          to: product.basis,
+          productId: product.id,
+        },
       });
       continue;
     }
@@ -138,22 +156,40 @@ function roundTo(value: number, digits: number): number {
   return Math.round(Number((value * factor).toPrecision(12))) / factor;
 }
 
-function missingText({ name, reason, conversion }: MissingIngredient): string {
+function describeMissing({
+  name,
+  reason,
+  conversion,
+}: MissingIngredient): MissingItem {
   if (reason === 'no-product') {
-    return `${name} (nie ma w słowniku)`;
-  }
-  if (reason === 'no-amount' || conversion === undefined) {
-    return `${name} (brak ilości)`;
+    return {
+      name,
+      text: `${name} (nie ma w słowniku)`,
+      action: { kind: 'add-product', name },
+      actionLabel: `Dodaj do słownika: ${name}`,
+    };
   }
 
-  const { from, to } = conversion;
-  if (from === 'g' || from === 'ml') {
-    return `${name} (podaj ilość w ${to})`;
+  const withoutAction = { name, action: null, actionLabel: null };
+  if (reason === 'no-amount' || conversion === undefined) {
+    return { ...withoutAction, text: `${name} (brak ilości)` };
   }
+
+  const { from, to, productId } = conversion;
+  if (from === 'g' || from === 'ml') {
+    return { ...withoutAction, text: `${name} (podaj ilość w ${to})` };
+  }
+
   const label = unitLabel(from);
-  return to === 'g'
-    ? `${name} (ile waży ${label}?)`
-    : `${name} (ile ml ma ${label}?)`;
+  return {
+    name,
+    text:
+      to === 'g'
+        ? `${name} (ile waży ${label}?)`
+        : `${name} (ile ml ma ${label}?)`,
+    action: { kind: 'add-conversion', productId, unit: from },
+    actionLabel: `Uzupełnij przelicznik: ${name}, ${label}`,
+  };
 }
 
 function unitLabel(unit: CountUnit): string {
@@ -187,13 +223,10 @@ export function describeDishNutrition(
   };
 
   if (missing.length > 0) {
-    // „Co najmniej 0 kcal” nic nie mówi, np. gdy policzona jest tylko sól
-    if (kcal === 0) {
-      return { summary: NO_DATA_TEXT, missing: null };
-    }
     return {
-      summary: describeKcal('co najmniej '),
-      missing: `${NO_DATA_TEXT}: ${missing.map(missingText).join(', ')}`,
+      // „Co najmniej 0 kcal” nic nie mówi, np. gdy policzona jest tylko sól
+      summary: kcal === 0 ? null : describeKcal('co najmniej '),
+      missing: missing.map(describeMissing),
     };
   }
 
@@ -204,5 +237,5 @@ export function describeDishNutrition(
       parts.push(`${label} ${formatDecimal(roundTo(value / (servings ?? 1), 1))} g`);
     }
   }
-  return { summary: parts.join(' · '), missing: null };
+  return { summary: parts.join(' · '), missing: [] };
 }

@@ -51,6 +51,10 @@ function describeText(...ingredients: string[]) {
   return describeDishNutrition(makeDish(...ingredients), products);
 }
 
+function missingTexts(...ingredients: string[]) {
+  return describeText(...ingredients)?.missing.map(({ text }) => text);
+}
+
 describe('calculateDishNutrition', () => {
   it('counts amounts in the product unit, including kg and l', () => {
     expect(kcalOf('makaron 0,5 kg')).toBe(1750);
@@ -88,12 +92,12 @@ describe('calculateDishNutrition', () => {
         {
           name: 'makaron',
           reason: 'no-conversion',
-          conversion: { from: 'szklanka', to: 'g' },
+          conversion: { from: 'szklanka', to: 'g', productId: 'Makaron Lidl' },
         },
         {
           name: 'jajka',
           reason: 'no-conversion',
-          conversion: { from: 'opak', to: 'g' },
+          conversion: { from: 'opak', to: 'g', productId: 'jajka' },
         },
       ],
     });
@@ -104,7 +108,7 @@ describe('calculateDishNutrition', () => {
       {
         name: 'oliwa',
         reason: 'no-conversion',
-        conversion: { from: 'ml', to: 'g' },
+        conversion: { from: 'ml', to: 'g', productId: 'oliwa' },
       },
     ]);
     expect(missingOf('mleko 100 g')[0].reason).toBe('no-conversion');
@@ -159,7 +163,7 @@ describe('describeDishNutrition', () => {
     expect(describeText('makaron 100 g', 'jajka 1', 'sól')).toEqual({
       summary:
         'Całe danie: 434 kcal · białko 19,5 g · tłuszcz 7,5 g · węglowodany 70,6 g',
-      missing: null,
+      missing: [],
     });
     expect(describeText('makaron 100 g', 'oliwa 10 g')?.summary).toBe(
       'Całe danie: 438 kcal · tłuszcz 11,5 g',
@@ -167,29 +171,52 @@ describe('describeDishNutrition', () => {
   });
 
   it('marks an incomplete sum and says what is missing', () => {
-    expect(
-      describeText(
-        'makaron 1 kg',
-        'masło',
-        'jajka 1 opak.',
-        'oliwa',
-        'mleko 1 szklanka',
-      ),
-    ).toEqual({
-      summary: 'Całe danie: co najmniej 3500 kcal',
-      missing:
-        'Brak danych kcal: masło (nie ma w słowniku), jajka (ile waży 1 opak.?), oliwa (brak ilości), mleko (ile ml ma 1 szklanka?)',
-    });
-    expect(describeText('makaron 100 g', 'oliwa 30 ml')?.missing).toBe(
-      'Brak danych kcal: oliwa (podaj ilość w g)',
+    const ingredients = [
+      'makaron 1 kg',
+      'masło',
+      'jajka 1 opak.',
+      'oliwa',
+      'mleko 1 szklanka',
+    ];
+    expect(describeText(...ingredients)?.summary).toBe(
+      'Całe danie: co najmniej 3500 kcal',
     );
+    expect(missingTexts(...ingredients)).toEqual([
+      'masło (nie ma w słowniku)',
+      'jajka (ile waży 1 opak.?)',
+      'oliwa (brak ilości)',
+      'mleko (ile ml ma 1 szklanka?)',
+    ]);
+    expect(missingTexts('makaron 100 g', 'oliwa 30 ml')).toEqual([
+      'oliwa (podaj ilość w g)',
+    ]);
   });
 
-  it('says there is no data when nothing useful was counted', () => {
-    const noData = { summary: 'Brak danych kcal', missing: null };
+  it('gives an action only when the dictionary can be completed', () => {
+    const items = describeText(
+      'Masło 20 g',
+      'jajka 1 opak.',
+      'oliwa',
+      'mleko 100 g',
+    )?.missing;
 
-    expect(describeText('masło')).toEqual(noData);
-    expect(describeText('masło', 'sól')).toEqual(noData);
+    expect(items?.map(({ action }) => action)).toEqual([
+      { kind: 'add-product', name: 'Masło' },
+      { kind: 'add-conversion', productId: 'jajka', unit: 'opak' },
+      null,
+      null,
+    ]);
+    expect(items?.map(({ actionLabel }) => actionLabel)).toEqual([
+      'Dodaj do słownika: Masło',
+      'Uzupełnij przelicznik: jajka, 1 opak.',
+      null,
+      null,
+    ]);
+  });
+
+  it('gives only the missing list when nothing useful was counted', () => {
+    expect(describeText('masło', 'sól')?.summary).toBeNull();
+    expect(missingTexts('masło', 'sól')).toEqual(['masło (nie ma w słowniku)']);
   });
 
   it('shows 0 kcal for a complete dish without calories', () => {
@@ -226,7 +253,7 @@ describe('describeDishNutrition', () => {
     expect(describeDishNutrition(dish, products)).toEqual({
       summary:
         'Porcja: 217 kcal (całe danie: 868 kcal, porcje: 4) · białko 9,8 g · tłuszcz 3,8 g · węglowodany 35,3 g',
-      missing: null,
+      missing: [],
     });
   });
 
@@ -238,10 +265,8 @@ describe('describeDishNutrition', () => {
       'Porcja: 333 kcal (całe danie: 1000 kcal, porcje: 3)',
     );
     dish.ingredients.push('masło');
-    expect(describeDishNutrition(dish, [thousand])).toEqual({
-      summary:
-        'Porcja: co najmniej 333 kcal (całe danie: co najmniej 1000 kcal, porcje: 3)',
-      missing: 'Brak danych kcal: masło (nie ma w słowniku)',
-    });
+    expect(describeDishNutrition(dish, [thousand])?.summary).toBe(
+      'Porcja: co najmniej 333 kcal (całe danie: co najmniej 1000 kcal, porcje: 3)',
+    );
   });
 });

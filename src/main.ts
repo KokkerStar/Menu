@@ -5,7 +5,7 @@ import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish, type Dish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import { newId } from './domain/newId';
-import { describeDishNutrition } from './domain/nutrition';
+import { describeDishNutrition, type MissingItem } from './domain/nutrition';
 import {
   addToPantry,
   canCook,
@@ -1247,7 +1247,10 @@ if (app) {
       createAvailabilityLabel(pantry),
       cooking,
       dishError,
-      (dish) => describeDishNutrition(dish, products),
+      {
+        describe: (dish) => describeDishNutrition(dish, products),
+        onMissingAction: openProductFormFromCard,
+      },
     );
 
     if (editingId !== null) {
@@ -1716,6 +1719,15 @@ if (app) {
 
   // Przypadkowo zamknięty formularz zachowuje wpisane dane do zapisu lub „Anuluj”
   let productFormTarget: string | null = null;
+  // Składnik na karcie, z którego otwarto formularz. Null oznacza „Ustawienia”.
+  let productFormOrigin: { dishId: string; itemName: string } | null = null;
+
+  const missingButtons = (dishId: string): HTMLButtonElement[] =>
+    Array.from(
+      findDishArticle(dishId)?.querySelectorAll<HTMLButtonElement>(
+        '.dish-missing-button',
+      ) ?? [],
+    );
 
   const closeProductForm = (): void => {
     productFormTarget = null;
@@ -1723,9 +1735,10 @@ if (app) {
     productFormDialog.body.replaceChildren();
   };
 
-  const openProductForm = (id: string | null): void => {
+  const openProductForm = (id: string | null, initialName?: string): void => {
     productsPanel.clearMessages();
-    const target = id ?? 'new';
+    productFormOrigin = null;
+    const target = id ?? `new:${initialName ?? ''}`;
     if (productFormTarget !== target) {
       const product = products.find((item) => item.id === id) ?? null;
       const title =
@@ -1737,6 +1750,7 @@ if (app) {
       }
       renderProductForm(productFormDialog.body, {
         product,
+        initialName,
         stores: knownStores(products),
         onSave: (input) => {
           const result = createProduct(input, product?.id ?? newId(), products);
@@ -1751,10 +1765,31 @@ if (app) {
             return SAVE_PRODUCTS_ERROR_MESSAGE;
           }
 
+          const origin = productFormOrigin;
+          const namesBefore = origin
+            ? missingButtons(origin.dishId).map(({ dataset }) => dataset.itemName)
+            : [];
           products = nextProducts;
           updateMenu();
           productsPanel.update(products);
           closeProductForm();
+          if (origin) {
+            const laterNames = namesBefore.slice(
+              namesBefore.indexOf(origin.itemName) + 1,
+            );
+            const buttons = missingButtons(origin.dishId);
+            const next =
+              buttons.find(({ dataset }) =>
+                laterNames.includes(dataset.itemName),
+              ) ??
+              buttons[0] ??
+              findDishArticle(origin.dishId)?.querySelector<HTMLButtonElement>(
+                '.dish-action-button',
+              );
+            next?.focus();
+            return null;
+          }
+
           productsPanel.showStatus(
             `${product ? 'Zapisano' : 'Dodano'} produkt: ${result.product.name}.`,
           );
@@ -1772,9 +1807,28 @@ if (app) {
     productFormDialog.open();
   };
 
+  function openProductFormFromCard(dishId: string, item: MissingItem): void {
+    const { action } = item;
+    if (action === null) {
+      return;
+    }
+
+    const isNew = action.kind === 'add-product';
+    openProductForm(
+      isNew ? null : action.productId,
+      isNew ? action.name : undefined,
+    );
+    productFormOrigin = { dishId, itemName: item.name };
+    productFormDialog.body
+      .querySelector<HTMLInputElement>(
+        `#product-${isNew ? 'kcal' : action.unit}`,
+      )
+      ?.focus();
+  }
+
   const productsPanel = renderProductsPanel(productsDialog.body, products, {
     onAdd: () => openProductForm(null),
-    onEdit: openProductForm,
+    onEdit: (id) => openProductForm(id),
     onRemove: (id) => {
       const product = products.find((item) => item.id === id);
       if (

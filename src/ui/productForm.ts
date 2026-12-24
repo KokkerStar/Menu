@@ -11,6 +11,8 @@ import {
 
 export type ProductFormOptions = {
   product: Product | null;
+  /** Nazwa składnika, z którą zaczyna się nowy produkt. */
+  initialName?: string;
   stores: string[];
   /** Zwraca błędy pól, tekst błędu zapisu albo null, gdy zapis się udał. */
   onSave: (input: ProductInput) => ProductErrors | string | null;
@@ -30,7 +32,7 @@ export function renderProductForm(
   container: HTMLElement,
   options: ProductFormOptions,
 ): void {
-  const { product } = options;
+  const { product, initialName = '' } = options;
   const fields = new Map<
     ProductField,
     { input: HTMLInputElement; error: HTMLParagraphElement }
@@ -124,13 +126,13 @@ export function renderProductForm(
     return { fieldset, grid };
   };
 
-  const nameField = addField('name', 'Nazwa produktu', product?.name ?? '', {
+  const nameField = addField('name', 'Nazwa produktu', product?.name ?? initialName, {
     placeholder: 'np. Makaron penne Lidl',
   });
   const ingredientNamesField = addField(
     'ingredientNames',
     'Nazwy w przepisach (oddziel przecinkami)',
-    product?.ingredientNames.join(', ') ?? '',
+    product?.ingredientNames.join(', ') ?? initialName,
     {
       placeholder: 'np. makaron, makaron penne',
       hint: 'Tak jak wpisujesz ten składnik w daniach. Po tej nazwie strona znajdzie produkt.',

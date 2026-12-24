@@ -1,5 +1,5 @@
 import { type Dish, formatIngredients } from '../domain/dish';
-import type { NutritionText } from '../domain/nutrition';
+import type { MissingItem, NutritionText } from '../domain/nutrition';
 
 const EMPTY_MENU_MESSAGE =
   'Karta jest pusta — kliknij + u góry i dodaj pierwsze danie.';
@@ -20,10 +20,52 @@ export type MenuCooking = {
   onStart: (id: string) => void;
 };
 
+export type MenuNutrition = {
+  describe: (dish: Dish) => NutritionText | null;
+  onMissingAction: (dishId: string, item: MissingItem) => void;
+};
+
 export type MenuDishError = {
   dishId: string;
   message: string;
 };
+
+function createMissingLine(
+  dishId: string,
+  items: MissingItem[],
+  onAction: MenuNutrition['onMissingAction'],
+): HTMLParagraphElement {
+  const line = document.createElement('p');
+  line.className = 'dish-nutrition-missing';
+  line.append('Brak danych kcal: ');
+
+  items.forEach((item, index) => {
+    if (index > 0) {
+      line.append(', ');
+    }
+    if (item.action === null) {
+      line.append(item.text);
+      return;
+    }
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'dish-missing-button';
+    button.dataset.itemName = item.name;
+    button.textContent = item.text;
+    if (item.actionLabel !== null) {
+      button.setAttribute('aria-label', item.actionLabel);
+    }
+    button.addEventListener('click', () => {
+      // Safari nie ustawia fokusu po kliknięciu, a okno ma do niego wrócić
+      button.focus();
+      onAction(dishId, item);
+    });
+    line.append(button);
+  });
+
+  return line;
+}
 
 export function renderMenu(
   container: HTMLElement,
@@ -34,7 +76,7 @@ export function renderMenu(
   availability?: (dish: Dish) => string | null,
   cooking?: MenuCooking,
   dishError?: MenuDishError | null,
-  nutrition?: (dish: Dish) => NutritionText | null,
+  nutrition?: MenuNutrition,
 ): void {
   if (dishes.length === 0) {
     const empty = document.createElement('p');
@@ -91,18 +133,23 @@ export function renderMenu(
       article.append(name, ingredients);
     }
 
-    const nutritionText = nutrition?.(dish) ?? null;
-    if (nutritionText !== null) {
-      const nutritionEl = document.createElement('p');
-      nutritionEl.className = 'dish-nutrition';
-      nutritionEl.textContent = nutritionText.summary;
-      article.append(nutritionEl);
+    const nutritionText = nutrition?.describe(dish) ?? null;
+    if (nutrition && nutritionText !== null) {
+      if (nutritionText.summary !== null) {
+        const nutritionEl = document.createElement('p');
+        nutritionEl.className = 'dish-nutrition';
+        nutritionEl.textContent = nutritionText.summary;
+        article.append(nutritionEl);
+      }
 
-      if (nutritionText.missing !== null) {
-        const missingEl = document.createElement('p');
-        missingEl.className = 'dish-nutrition-missing';
-        missingEl.textContent = nutritionText.missing;
-        article.append(missingEl);
+      if (nutritionText.missing.length > 0) {
+        article.append(
+          createMissingLine(
+            dish.id,
+            nutritionText.missing,
+            nutrition.onMissingAction,
+          ),
+        );
       }
     }
 
