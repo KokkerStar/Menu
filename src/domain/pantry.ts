@@ -69,6 +69,22 @@ type PantryEntryState = {
   quantity: Quantity | null;
 };
 
+function newPantryEntry(
+  name: string,
+  item: ShoppingItem,
+): { text: string; quantity: Quantity | null } {
+  if (item.quantities.length === 1 && !item.hasUnspecifiedAmount) {
+    const text = `${name} ${formatQuantities(item.quantities)}`;
+    const parsed = parseIngredient(text);
+    // Zapisujemy ilość tylko wtedy, gdy wpis da się potem odczytać z tą samą nazwą
+    if (parsed.name === name && parsed.quantity !== null) {
+      return { text, quantity: parsed.quantity };
+    }
+  }
+
+  return { text: name, quantity: null };
+}
+
 export function moveBoughtToPantry(
   pantry: string[],
   items: ShoppingItem[],
@@ -101,12 +117,13 @@ export function moveBoughtToPantry(
       if (cleanedLabel.length === 0) {
         continue;
       }
+      const entry = newPantryEntry(cleanedLabel, item);
       entriesByKey.set(key, {
         index: next.length,
         name: cleanedLabel,
-        quantity: null,
+        quantity: entry.quantity,
       });
-      next.push(cleanedLabel);
+      next.push(entry.text);
       continue;
     }
 
