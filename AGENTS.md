@@ -11,22 +11,31 @@ Każda pozycja ma wyraźną nazwę dania, a pod nią mniejszym drukiem listę sk
 |------|-----|---------|
 | **Człowiek** (właściciel) | użytkownik | Akceptuje plan i specyfikacje, **merguje PR-y**. |
 | **Architekt / Reviewer** | Claude Code | Pisze plan i specyfikacje zadań, prowadzi gałęzie, commity i PR-y, robi review. |
-| **Budowniczy** | Antigravity (`agy -p "<zadanie>"`) | Pisze kod i testy według specyfikacji. **Nie używa gita.** |
+| **Budowniczy** | Antigravity, uruchamiany przez Człowieka | Pisze kod i testy według specyfikacji. **Nie używa gita.** |
 
 ## Przepływ pracy (jedno zadanie)
 
 1. Każde zadanie ma specyfikację w `docs/tasks/TNN-slug.md`.
 2. Architekt tworzy gałąź `tNN-slug` od świeżego `main` (`git fetch` + `git switch -c tNN-slug origin/main`).
-3. Architekt zleca pracę: `agy -p "<zadanie>"`. Polecenie zawiera:
+3. Architekt daje Człowiekowi tekst zadania do wklejenia w Antigravity. **Sam nie uruchamia `agy`.** Tekst zawiera:
    - ścieżkę do specyfikacji,
    - listę plików, które Budowniczy może zmienić,
    - kryteria akceptacji.
 4. **Gdy Budowniczy pracuje, Architekt nie zmienia plików.**
 5. Potem Architekt sam uruchamia testy, lint i build oraz porównuje `git diff` ze specyfikacją.
-6. Uwagi wysyła przez `agy -p "<uwagi>" --continue`. **Maksymalnie 2 rundy uwag.** Jeśli nadal są problemy, pyta Człowieka.
-   Architekt **nie poprawia kodu za Budowniczego**.
+6. Uwagi też podaje jako tekst do wklejenia. **Maksymalnie 2 rundy uwag.** Jeśli nadal są problemy, pyta Człowieka.
+   Architekt **nie poprawia kodu za Budowniczego**, chyba że działa tryb zastępczy (niżej).
 7. Gdy wszystko jest OK, Architekt robi commit, wypycha gałąź i otwiera PR z wynikiem review, a potem pisze: **„PR #N gotowy do merge”**.
 8. Następne zadanie zaczyna się dopiero po merge poprzedniego PR przez Człowieka.
+
+### Tryb zastępczy: Claude Code pisze kod
+
+**Działa od 2026-12-24 do odwołania przez Człowieka**, bo Antigravity osiągnął limit.
+
+- Claude Code pisze kod i testy zamiast Budowniczego, według tej samej specyfikacji i listy plików. Kroki 3, 4 i 6 pomijamy.
+- Claude Code sam uruchamia testy, lint i build oraz sprawdza zmianę w przeglądarce.
+- PR mówi wprost, że autor kodu sam go sprawdzał. Dlatego Człowiek przegląda zmiany przed merge.
+- Pozostałe zasady się nie zmieniają. Merguje tylko Człowiek.
 
 ## Twarde zasady
 
