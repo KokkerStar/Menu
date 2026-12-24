@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Product } from '../domain/product';
+import { saveDishes } from '../storage/dishStorage';
+import {
+  loadProducts,
+  PRODUCT_STORAGE_KEY,
+  saveProducts,
+} from '../storage/productStorage';
 import { renderProductForm, type ProductFormOptions } from './productForm';
+import { installDialogPolyfill } from './testing/dialogPolyfill';
 
 const eggs: Product = {
   id: 'p1',
@@ -138,5 +145,141 @@ describe('renderProductForm', () => {
 
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('starts a new product with the ingredient name in both name fields', () => {
+    const { input } = setup({ initialName: 'masło' });
+
+    expect(input('name').value).toBe('masło');
+    expect(input('ingredientNames').value).toBe('masło');
+    expect(input('kcal').value).toBe('');
+  });
+});
+
+describe('completing the dictionary from a dish card in main.ts', () => {
+  let restorePolyfill: (() => void) | null = null;
+
+  afterEach(() => {
+    restorePolyfill?.();
+    restorePolyfill = null;
+    document.body.replaceChildren();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  async function bootApp(): Promise<void> {
+    localStorage.clear();
+    saveDishes(localStorage, [
+      {
+        id: 'a',
+        name: 'Omlet',
+        ingredients: ['jajka 2', 'masło 10 g', 'oliwa'],
+      },
+      { id: 'b', name: 'Tosty', ingredients: ['Masło 20 g'] },
+    ]);
+    saveProducts(localStorage, [{ ...eggs, unitAmounts: {} }]);
+    vi.resetModules();
+    restorePolyfill = installDialogPolyfill();
+    const app = document.createElement('div');
+    app.id = 'app';
+    document.body.replaceChildren(app);
+    await import('../main');
+  }
+
+  const field = (id: string) =>
+    document.querySelector<HTMLInputElement>(`#product-${id}`)!;
+  const save = () =>
+    document.querySelector<HTMLButtonElement>('.product-form .edit-dish-save')!
+      .click();
+  const clickLabel = (label: string) =>
+    document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click();
+  const focusedLabel = () => document.activeElement?.getAttribute('aria-label');
+  const isFormOpen = () =>
+    document.querySelector<HTMLDialogElement>('#product-form-dialog')!.open;
+
+  it('fills every gap of a dish and moves focus to the next one', async () => {
+    await bootApp();
+
+    clickLabel('Uzupełnij przelicznik: jajka, 1 szt.');
+    expect(document.activeElement).toBe(field('szt'));
+    field('szt').value = '60';
+    save();
+    expect(focusedLabel()).toBe('Dodaj do słownika: masło');
+
+    clickLabel('Dodaj do słownika: masło');
+    expect(document.activeElement).toBe(field('kcal'));
+    field('name').value = 'Masło Łaciate';
+    field('kcal').value = '740';
+    save();
+    expect(focusedLabel()).toBe('Dodaj do słownika: oliwa');
+
+    clickLabel('Dodaj do słownika: oliwa');
+    field('kcal').value = '0';
+    save();
+    expect(isFormOpen()).toBe(false);
+    expect(focusedLabel()).toBe('Edytuj: Omlet');
+    expect(
+      Array.from(
+        document.querySelectorAll('.dish-nutrition'),
+        (line) => line.textContent,
+      ),
+    ).toEqual(['Całe danie: 242 kcal', 'Całe danie: 148 kcal']);
+  });
+
+  it('keeps the form open and the dictionary unchanged on a save error', async () => {
+    await bootApp();
+    const before = localStorage.getItem(PRODUCT_STORAGE_KEY);
+    clickLabel('Dodaj do słownika: masło');
+    field('kcal').value = '740';
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    save();
+
+    expect(isFormOpen()).toBe(true);
+    expect(document.querySelector('.product-form-error')?.textContent).toBe(
+      'Nie udało się zapisać słownika w przeglądarce.',
+    );
+    expect(localStorage.getItem(PRODUCT_STORAGE_KEY)).toBe(before);
+  });
+
+  it('returns focus to the ingredient and restores its draft after closing', async () => {
+    await bootApp();
+    clickLabel('Dodaj do słownika: masło');
+    field('kcal').value = '740';
+    document
+      .querySelector<HTMLButtonElement>('#product-form-dialog .app-dialog-close')!
+      .click();
+
+    expect(focusedLabel()).toBe('Dodaj do słownika: masło');
+    expect(loadProducts(localStorage)).toHaveLength(1);
+
+    clickLabel('Dodaj do słownika: oliwa');
+    expect(field('kcal').value).toBe('');
+    document
+      .querySelector<HTMLButtonElement>('.product-form .edit-dish-cancel')!
+      .click();
+    expect(focusedLabel()).toBe('Dodaj do słownika: oliwa');
+  });
+
+  it('keeps focus in the dictionary when a product is added in settings', async () => {
+    await bootApp();
+    clickLabel('Dodaj do słownika: masło');
+    document
+      .querySelector<HTMLButtonElement>('#product-form-dialog .app-dialog-close')!
+      .click();
+    document.querySelector<HTMLButtonElement>('.products-open')!.click();
+    document.querySelector<HTMLButtonElement>('.products-add')!.click();
+    expect(field('name').value).toBe('');
+
+    field('name').value = 'Ryż';
+    field('kcal').value = '350';
+    save();
+
+    expect(document.activeElement?.textContent).toBe('Dodaj produkt');
+    expect(document.querySelector('.products-status')?.textContent).toBe(
+      'Dodano produkt: Ryż.',
+    );
   });
 });

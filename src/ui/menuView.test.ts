@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { Dish } from '../domain/dish';
+import type { MissingItem, NutritionText } from '../domain/nutrition';
 import { renderMenu } from './menuView';
 
 describe('renderMenu', () => {
@@ -484,10 +485,23 @@ describe('renderMenu', () => {
       { id: '2', name: 'Tosty', ingredients: ['ser'] },
       { id: '3', name: 'Woda', ingredients: [] },
     ];
-    const texts = new Map([
-      ['1', { summary: 'Całe danie: 350 kcal', missing: null }],
-      ['2', { summary: 'co najmniej 5 kcal', missing: '<b>ser</b>' }],
+    const cheese: MissingItem = {
+      name: '<b>ser</b>',
+      text: '<b>ser</b> (nie ma w słowniku)',
+      action: { kind: 'add-product', name: '<b>ser</b>' },
+      actionLabel: 'Dodaj do słownika: <b>ser</b>',
+    };
+    const oil: MissingItem = {
+      name: 'oliwa',
+      text: 'oliwa (brak ilości)',
+      action: null,
+      actionLabel: null,
+    };
+    const texts = new Map<string, NutritionText>([
+      ['1', { summary: 'Całe danie: 350 kcal', missing: [] }],
+      ['2', { summary: null, missing: [cheese, oil] }],
     ]);
+    const onMissingAction = vi.fn();
 
     renderMenu(
       container,
@@ -498,7 +512,7 @@ describe('renderMenu', () => {
       () => 'Masz wszystko',
       undefined,
       undefined,
-      (dish) => texts.get(dish.id) ?? null,
+      { describe: (dish) => texts.get(dish.id) ?? null, onMissingAction },
     );
 
     const lines = Array.from(container.querySelectorAll('article'), (article) =>
@@ -506,9 +520,21 @@ describe('renderMenu', () => {
     );
     expect(lines).toEqual([
       ['makaron 100 g', 'Całe danie: 350 kcal', 'Masz wszystko'],
-      ['ser', 'co najmniej 5 kcal', '<b>ser</b>', 'Masz wszystko'],
+      [
+        'ser',
+        'Brak danych kcal: <b>ser</b> (nie ma w słowniku), oliwa (brak ilości)',
+        'Masz wszystko',
+      ],
       ['', 'Masz wszystko'],
     ]);
     expect(container.querySelector('b')).toBeNull();
+
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      '.dish-missing-button',
+    );
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe(cheese.actionLabel);
+    buttons[0].click();
+    expect(onMissingAction).toHaveBeenCalledWith('2', cheese);
   });
 });

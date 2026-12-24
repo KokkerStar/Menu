@@ -515,6 +515,36 @@ h1 {
   color: var(--text-muted);
 }
 
+.dish-nutrition-missing:has(.dish-missing-button) {
+  line-height: 2;
+}
+
+.dish-missing-button {
+  display: inline;
+  max-width: 100%;
+  padding: 0.3rem 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.dish-missing-button:hover {
+  text-decoration-style: solid;
+}
+
+.dish-missing-button:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
 .dish-availability {
   margin: 0.4rem 0 0;
   font-size: 0.85rem;
