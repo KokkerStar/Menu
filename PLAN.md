@@ -65,13 +65,13 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T30 ✅ | Plan i zakupy | Składniki dań z planu same trafiają na listę zakupów. → `docs/tasks/T30-plan-i-zakupy.md` |
 | T31 ✅ | Przeciąganie | Na komputerze dania można przeciągać na pola planu. → `docs/tasks/T31-przeciaganie-w-planie.md` |
 | T32 ✅ | Plan w kopii | Kopia zapasowa obejmuje też plan tygodnia. → `docs/tasks/T32-plan-w-kopii.md` |
-| T33 | Ilość kupionych | „Przenieś kupione do domu” zapisuje też ilość nowej rzeczy. → `docs/tasks/T33-ilosc-kupionych.md` |
-| T34 | Słownik produktów | Produkty z kaloriami z etykiety, zapisane w przeglądarce. → `docs/tasks/T34-slownik-produktow.md` |
-| T35 | Kalorie dania | Przelicznik i kalorie na karcie, z oznaczeniem niepełnej sumy. → `docs/tasks/T35-kalorie-dania.md` |
-| T36 | Porcje i podpowiedzi | Kalorie na porcję i wybór produktów ze słownika w formularzu dania. → `docs/tasks/T36-porcje-i-podpowiedzi.md` |
-| T37 | Słownik w kopii | Kopia zapasowa obejmuje też słownik produktów i porcje. → `docs/tasks/T37-slownik-w-kopii.md` |
+| T33 ✅ | Ilość kupionych | „Przenieś kupione do domu” zapisuje też ilość nowej rzeczy. → `docs/tasks/T33-ilosc-kupionych.md` |
+| T34 ✅ | Słownik produktów | Produkty z kaloriami z etykiety, zapisane w przeglądarce. → `docs/tasks/T34-slownik-produktow.md` |
+| T35 ✅ | Kalorie dania | Przelicznik i kalorie na karcie, z oznaczeniem niepełnej sumy. → `docs/tasks/T35-kalorie-dania.md` |
+| T36 ✅ | Porcje i podpowiedzi | Kalorie na porcję i wybór produktów ze słownika w formularzu dania. → `docs/tasks/T36-porcje-i-podpowiedzi.md` |
+| T37 ✅ | Słownik w kopii | Kopia zapasowa obejmuje też słownik produktów i porcje. → `docs/tasks/T37-slownik-w-kopii.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23), pasek ikon (T24), przyciski przy nazwie dania (T25), odejmowanie zapasów na liście zakupów i karcie dań (T26–T27), obsługa błędów zapisu na karcie dań (T28) oraz plan tygodnia połączony z listą zakupów (T29–T32) działają. Następne w kolejce: ilość kupionych rzeczy (T33) i kalorie dań na podstawie własnego słownika produktów (T34–T37).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23), pasek ikon (T24), przyciski przy nazwie dania (T25), odejmowanie zapasów na liście zakupów i karcie dań (T26–T27), obsługa błędów zapisu na karcie dań (T28), plan tygodnia połączony z listą zakupów (T29–T32), ilość kupionych rzeczy (T33) oraz kalorie dań na podstawie własnego słownika produktów (T34–T37) działają.
 
 ## Przyszły kierunek (NIE w MVP)
 
