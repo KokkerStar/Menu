@@ -239,3 +239,52 @@ export function describeDishNutrition(
   }
   return { summary: parts.join(' · '), missing: [] };
 }
+
+export type DayNutritionText = {
+  /** Null, gdy nic nie policzono i zostaje sama lista braków. */
+  summary: string | null;
+  missing: string | null;
+};
+
+/**
+ * Suma kalorii dnia, po jednej porcji każdego dania z listy.
+ * Zwraca null, gdy w planie nie ma być linii z kaloriami.
+ */
+export function describeDayNutrition(
+  dishes: readonly Dish[],
+  products: Product[],
+): DayNutritionText | null {
+  if (products.length === 0 || dishes.length === 0) {
+    return null;
+  }
+
+  const missingByDish = new Map<string, string>();
+  let total = 0;
+  for (const dish of dishes) {
+    const { kcal, countedIngredients, missing } = calculateDishNutrition(
+      dish,
+      products,
+    );
+    if (countedIngredients === 0 && missing.length === 0) {
+      missingByDish.set(dish.id, `${dish.name} (dodaj składniki)`);
+      continue;
+    }
+    if (dish.servings === undefined) {
+      missingByDish.set(dish.id, `${dish.name} (podaj liczbę porcji)`);
+      continue;
+    }
+    if (missing.length > 0) {
+      missingByDish.set(dish.id, `${dish.name} (uzupełnij kalorie)`);
+    }
+    total += kcal / dish.servings;
+  }
+
+  const kcal = formatDecimal(roundTo(total, 0));
+  if (missingByDish.size === 0) {
+    return { summary: `Razem: ${kcal} kcal`, missing: null };
+  }
+  return {
+    summary: roundTo(total, 0) === 0 ? null : `Razem: co najmniej ${kcal} kcal`,
+    missing: `Brak danych kcal: ${[...missingByDish.values()].join(', ')}`,
+  };
+}

@@ -10,6 +10,7 @@ import {
 } from '../domain/weekPlan';
 import { saveDishes } from '../storage/dishStorage';
 import { loadPantry, savePantry } from '../storage/pantryStorage';
+import { saveProducts } from '../storage/productStorage';
 import {
   loadShopping,
   saveShopping,
@@ -1028,5 +1029,92 @@ describe('weekPlanView drag and drop edge cases', () => {
       }),
     );
     expect(dialog.element.open).toBe(false);
+  });
+});
+
+describe('day calories', () => {
+  it('describes planned dishes of each day as plain text', () => {
+    const container = document.createElement('div');
+    const describeDay = vi.fn((dishes: Dish[]) =>
+      dishes.length === 0
+        ? null
+        : { summary: 'Razem: 5 kcal', missing: dishes[1].name },
+    );
+    renderWeekPlan(
+      container,
+      { 'mon-breakfast': 'dish-1', 'mon-dinner': 'dish-2', 'tue-lunch': 'gone' },
+      DISHES,
+      { onSelectSlot: vi.fn(), onClearSlot: vi.fn(), onClearPlan: vi.fn() },
+      { describeDay },
+    );
+
+    expect(describeDay.mock.calls[0][0]).toEqual(DISHES);
+    expect(describeDay.mock.calls[1][0]).toEqual([]);
+    const lines = container.querySelectorAll(
+      '.week-plan-day-kcal, .week-plan-day-missing',
+    );
+    expect(Array.from(lines, (line) => line.textContent)).toEqual([
+      'Razem: 5 kcal',
+      DISHES[1].name,
+    ]);
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('refreshes in main.ts after a plan and a dictionary change', async () => {
+    localStorage.clear();
+    const restore = installDialogPolyfill();
+    try {
+      saveDishes(localStorage, [
+        { id: 'a', name: 'Placki', ingredients: ['mąka 200 g'], servings: 2 },
+        { id: 'b', name: 'Tosty', ingredients: ['ser 100 g'], servings: 1 },
+      ]);
+      saveProducts(localStorage, [
+        {
+          id: 'p',
+          name: 'mąka',
+          ingredientNames: [],
+          basis: 'g',
+          kcal: 350,
+          unitAmounts: {},
+        },
+      ]);
+      saveWeekPlan(localStorage, { 'mon-lunch': 'a', 'mon-dinner': 'b' });
+      vi.resetModules();
+      const app = document.createElement('div');
+      app.id = 'app';
+      document.body.replaceChildren(app);
+      await import('../main');
+      const monday = () =>
+        Array.from(
+          document.querySelectorAll(
+            '[data-day="mon"] .week-plan-day-kcal, [data-day="mon"] .week-plan-day-missing',
+          ),
+          (line) => line.textContent,
+        );
+      expect(monday()).toEqual([
+        'Razem: co najmniej 350 kcal',
+        'Brak danych kcal: Tosty (uzupełnij kalorie)',
+      ]);
+
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="Dodaj do słownika: ser"]')!
+        .click();
+      document.querySelector<HTMLInputElement>('#product-kcal')!.value = '300';
+      document
+        .querySelector<HTMLButtonElement>('.product-form .edit-dish-save')!
+        .click();
+      expect(monday()).toEqual(['Razem: 650 kcal']);
+
+      document
+        .querySelector<HTMLButtonElement>(
+          '.week-plan-slot-clear[data-slot="mon-lunch"]',
+        )!
+        .click();
+      expect(monday()).toEqual(['Razem: 300 kcal']);
+    } finally {
+      restore();
+      document.body.replaceChildren();
+      localStorage.clear();
+    }
   });
 });
