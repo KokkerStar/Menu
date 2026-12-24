@@ -70,7 +70,7 @@ PR jest gotowy, gdy przechodzą `npm run lint`, `npm run typecheck`, `npm test` 
 - Struktura katalogów:
   - `src/domain/`: typy i czyste funkcje (np. `Dish`),
   - `src/storage/`: zapis i odczyt z `localStorage`,
-  - `src/ui/`: renderowanie i obsługa zdarzeń,
+  - `src/ui/`: renderowanie i obsługa zdarzeń, bez importów z `src/storage/` (wyjątek: testy),
   - `src/main.ts`: punkt wejścia.
 - Testy leżą obok kodu jako `*.test.ts`.
 - Nie wstawiamy do DOM tekstu od użytkownika przez `innerHTML`. Używamy `textContent` albo tworzymy elementy.
