@@ -41,7 +41,7 @@ export function renderBackupPanel(
   const description = document.createElement('p');
   description.className = 'backup-description';
   description.textContent =
-    'Kopia obejmuje dania, „Mam w domu”, listę zakupów i plan tygodnia.';
+    'Kopia obejmuje dania, „Mam w domu”, listę zakupów, plan tygodnia i słownik produktów.';
 
   const actions = document.createElement('div');
   actions.className = 'backup-actions';

@@ -6,6 +6,7 @@ import {
   type BackupData,
 } from './backup';
 import type { Dish } from './dish';
+import type { Product } from './product';
 
 const INVALID_BACKUP_ERROR = 'To nie jest poprawny plik kopii Menu.';
 
@@ -27,7 +28,7 @@ function validV2Payload(
 }
 
 describe('createBackup and parseBackup', () => {
-  it('round-trips version 3 data preserving order and Polish characters', () => {
+  it('round-trips version 4 data preserving order and Polish characters', () => {
     const dishes: Dish[] = [
       {
         id: 'dish-1',
@@ -38,6 +39,7 @@ describe('createBackup and parseBackup', () => {
         id: 'dish-2',
         name: 'Naleśniki z twarożkiem',
         ingredients: ['mąka', 'mleko', 'twaróg', 'żółtko', 'cukier waniliowy'],
+        servings: 4,
       },
       {
         id: 'dish-3',
@@ -58,19 +60,39 @@ describe('createBackup and parseBackup', () => {
         'wed-dinner': 'dish-2',
         'sun-breakfast': 'dish-1',
       },
+      products: [
+        {
+          id: 'p1',
+          name: 'Mąka Żytnia',
+          ingredientNames: ['mąka'],
+          basis: 'g',
+          kcal: 350.5,
+          protein: 10,
+          unitAmounts: { szklanka: 130 },
+          store: 'Lidl',
+        },
+        {
+          id: 'p2',
+          name: 'mleko',
+          ingredientNames: [],
+          basis: 'ml',
+          kcal: 50,
+          unitAmounts: {},
+        },
+      ],
     };
 
     const json = createBackup(data);
 
     expect(json).toContain('\n  "app": "menu"');
-    expect(json).toContain('\n  "version": 3');
+    expect(json).toContain('\n  "version": 4');
     expect(parseBackup(json)).toEqual({
-      version: 3,
+      version: 4,
       ...data,
     });
   });
 
-  it('round-trips empty lists and an empty week plan in version 3', () => {
+  it('round-trips empty lists and an empty week plan in version 4', () => {
     const emptyData: BackupData = {
       dishes: [],
       pantry: [],
@@ -80,12 +102,13 @@ describe('createBackup and parseBackup', () => {
         custom: [],
       },
       weekPlan: {},
+      products: [],
     };
 
     const json = createBackup(emptyData);
 
     expect(parseBackup(json)).toEqual({
-      version: 3,
+      version: 4,
       ...emptyData,
     });
   });
@@ -216,11 +239,12 @@ describe('createBackup and parseBackup', () => {
         custom: ['kawa', '\t', 'kawa', 'cukier'],
       },
       weekPlan: { 'mon-lunch': '', 'tue-lunch': 'd1' },
+      products: [],
     });
 
     expect(JSON.parse(created)).toEqual({
       app: 'menu',
-      version: 3,
+      version: 4,
       dishes: [],
       pantry: ['sól', 'pieprz'],
       shopping: {
@@ -229,6 +253,7 @@ describe('createBackup and parseBackup', () => {
         custom: ['kawa', 'cukier'],
       },
       weekPlan: { slots: { 'tue-lunch': 'd1' } },
+      products: [],
     });
   });
 
@@ -257,7 +282,7 @@ describe('createBackup and parseBackup', () => {
     ).toEqual({ error: INVALID_BACKUP_ERROR });
 
     expect(
-      parseBackup(JSON.stringify(validV2Payload({ version: 4 }))),
+      parseBackup(JSON.stringify(validV2Payload({ version: 5 }))),
     ).toEqual({ error: INVALID_BACKUP_ERROR });
 
     expect(
@@ -539,6 +564,73 @@ describe('week plan in version 3', () => {
     });
     expect(result).toMatchObject({ version: 2 });
     expect(result).not.toHaveProperty('weekPlan');
+  });
+});
+
+describe('products and servings in version 4', () => {
+  const product: Product = {
+    id: 'p1',
+    name: 'Jajka',
+    ingredientNames: ['jajko'],
+    basis: 'g',
+    kcal: 140,
+    unitAmounts: { szt: 60 },
+  };
+  const dish = { id: 'd1', name: 'Omlet', ingredients: ['jajka 2'] };
+
+  function parseV4(overrides: Record<string, unknown>) {
+    return parseBackup(
+      JSON.stringify(
+        validV2Payload({
+          version: 4,
+          weekPlan: { slots: {} },
+          products: [product],
+          ...overrides,
+        }),
+      ),
+    );
+  }
+
+  it('drops unknown fields of a product', () => {
+    expect(parseV4({ products: [{ ...product, ean: '123' }] })).toMatchObject({
+      version: 4,
+      products: [product],
+    });
+    expect(
+      JSON.stringify(parseV4({ products: [{ ...product, ean: '123' }] })),
+    ).not.toContain('ean');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['not a list', {}],
+    ['a broken product', [product, { ...product, id: 'p2', name: '' }]],
+    ['wrong calories', [{ ...product, kcal: 901 }]],
+    ['a repeated id', [product, { ...product, name: 'Ryż', ingredientNames: [] }]],
+    ['a repeated name', [product, { ...product, id: 'p2', name: 'JAJKO' }]],
+  ])('returns error when products are %s', (_label, products) => {
+    expect(parseV4({ products })).toEqual({ error: INVALID_BACKUP_ERROR });
+  });
+
+  it.each([0, 2.5, 51, '4', null])('returns error for servings %j', (servings) => {
+    expect(parseV4({ dishes: [{ ...dish, servings }] })).toEqual({
+      error: INVALID_BACKUP_ERROR,
+    });
+  });
+
+  it('accepts a dish without servings and still requires a week plan', () => {
+    expect(parseV4({ dishes: [dish] })).toMatchObject({ dishes: [dish] });
+    expect(parseV4({ weekPlan: undefined })).toEqual({
+      error: INVALID_BACKUP_ERROR,
+    });
+  });
+
+  it('ignores products and servings in version 3 files', () => {
+    const result = parseV4({ version: 3, dishes: [{ ...dish, servings: 4 }] });
+
+    expect(result).toMatchObject({ version: 3, dishes: [dish] });
+    expect(result).not.toHaveProperty('products');
+    expect(result).not.toHaveProperty('dishes.0.servings');
   });
 });
 
