@@ -61,12 +61,12 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T26 ✅ | Odejmowanie zapasów | Na listę zakupów trafia tylko brakująca ilość. → `docs/tasks/T26-odejmowanie-zapasow.md` |
 | T27 ✅ | Ilości na karcie | „Brakuje:”, „Masz wszystko” i filtr dań uwzględniają ilości. → `docs/tasks/T27-ilosci-na-karcie.md` |
 | T28 ✅ | Błędy zapisu na karcie | Nieudany zapis przy zaznaczaniu, usuwaniu i edycji dania pokazuje błąd i niczego nie zmienia. → `docs/tasks/T28-bledy-zapisu-na-karcie.md` |
-| T29 | Plan tygodnia | Okno z planem posiłków od poniedziałku do niedzieli, dania wybierane kliknięciem. → `docs/tasks/T29-plan-tygodnia.md` |
-| T30 | Plan i zakupy | Składniki dań z planu same trafiają na listę zakupów. → `docs/tasks/T30-plan-i-zakupy.md` |
-| T31 | Przeciąganie | Na komputerze dania można przeciągać na pola planu. → `docs/tasks/T31-przeciaganie-w-planie.md` |
-| T32 | Plan w kopii | Kopia zapasowa obejmuje też plan tygodnia. → `docs/tasks/T32-plan-w-kopii.md` |
+| T29 ✅ | Plan tygodnia | Okno z planem posiłków od poniedziałku do niedzieli, dania wybierane kliknięciem. → `docs/tasks/T29-plan-tygodnia.md` |
+| T30 ✅ | Plan i zakupy | Składniki dań z planu same trafiają na listę zakupów. → `docs/tasks/T30-plan-i-zakupy.md` |
+| T31 ✅ | Przeciąganie | Na komputerze dania można przeciągać na pola planu. → `docs/tasks/T31-przeciaganie-w-planie.md` |
+| T32 ✅ | Plan w kopii | Kopia zapasowa obejmuje też plan tygodnia. → `docs/tasks/T32-plan-w-kopii.md` |
 
-MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23), pasek ikon (T24), przyciski przy nazwie dania (T25), odejmowanie zapasów na liście zakupów i karcie dań (T26–T27) oraz obsługa błędów zapisu na karcie dań (T28) działają. Teraz dodajemy plan tygodnia połączony z listą zakupów (T29–T32).
+MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23), pasek ikon (T24), przyciski przy nazwie dania (T25), odejmowanie zapasów na liście zakupów i karcie dań (T26–T27), obsługa błędów zapisu na karcie dań (T28) oraz plan tygodnia połączony z listą zakupów (T29–T32) działają.
 
 ## Przyszły kierunek (NIE w MVP)
 
