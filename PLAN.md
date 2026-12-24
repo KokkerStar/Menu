@@ -71,6 +71,7 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T36 ✅ | Porcje i podpowiedzi | Kalorie na porcję i wybór produktów ze słownika w formularzu dania. → `docs/tasks/T36-porcje-i-podpowiedzi.md` |
 | T37 ✅ | Słownik w kopii | Kopia zapasowa obejmuje też słownik produktów i porcje. → `docs/tasks/T37-slownik-w-kopii.md` |
 | T38 ✅ | Szybkie dodawanie produktów | Kliknięcie brakującego składnika na karcie otwiera formularz słownika. → `docs/tasks/T38-szybkie-dodawanie-produktow.md` |
+| T39 ✅ | Zamykanie propozycji | Kartę „Może dziś” zamyka `×` lub `Escape`, a po usunięciu lub odfiltrowaniu dania znika sama. → `docs/tasks/T39-zamykanie-propozycji.md` |
 
 MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23), pasek ikon (T24), przyciski przy nazwie dania (T25), odejmowanie zapasów na liście zakupów i karcie dań (T26–T27), obsługa błędów zapisu na karcie dań (T28), plan tygodnia połączony z listą zakupów (T29–T32), ilość kupionych rzeczy (T33) oraz kalorie dań na podstawie własnego słownika produktów, uzupełnianego też z karty (T34–T38), działają.
 
