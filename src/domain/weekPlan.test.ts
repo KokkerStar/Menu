@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Dish } from './dish';
 import {
   ALL_SLOT_KEYS,
+  areWeekPlansEqual,
   clearSlot,
   countDishSlots,
   countPlannedSlots,
@@ -15,6 +16,7 @@ import {
   keepExistingDishes,
   makeSlotKey,
   MEALS,
+  moveOrSwapSlot,
   setSlotDish,
   type WeekPlan,
 } from './weekPlan';
@@ -203,5 +205,61 @@ describe('weekPlan domain', () => {
     expect(findFirstDishSlot(plan, 'missing')).toBeNull();
     expect(findFirstDishSlot(plan, '')).toBeNull();
     expect(findFirstDishSlot({}, 'dish-1')).toBeNull();
+  });
+
+  it('moves a dish to an empty slot, swaps two filled slots, and leaves plan unchanged for same or empty source slot', () => {
+    const initial: WeekPlan = {
+      'mon-lunch': 'dish-1',
+      'wed-dinner': 'dish-2',
+    };
+
+    // Move to empty slot
+    const moved = moveOrSwapSlot(initial, 'mon-lunch', 'tue-breakfast');
+    expect(moved).toEqual({
+      'tue-breakfast': 'dish-1',
+      'wed-dinner': 'dish-2',
+    });
+    expect('mon-lunch' in moved).toBe(false);
+    expect(initial).toEqual({
+      'mon-lunch': 'dish-1',
+      'wed-dinner': 'dish-2',
+    });
+
+    // Swap two filled slots
+    const swapped = moveOrSwapSlot(initial, 'mon-lunch', 'wed-dinner');
+    expect(swapped).toEqual({
+      'mon-lunch': 'dish-2',
+      'wed-dinner': 'dish-1',
+    });
+    expect(initial).toEqual({
+      'mon-lunch': 'dish-1',
+      'wed-dinner': 'dish-2',
+    });
+
+    // Drop on the same slot -> unchanged
+    const sameSlot = moveOrSwapSlot(initial, 'mon-lunch', 'mon-lunch');
+    expect(sameSlot).toEqual(initial);
+    expect(areWeekPlansEqual(initial, sameSlot)).toBe(true);
+
+    // Move from empty slot -> unchanged
+    const fromEmpty = moveOrSwapSlot(initial, 'fri-lunch', 'mon-lunch');
+    expect(fromEmpty).toEqual(initial);
+    expect(areWeekPlansEqual(initial, fromEmpty)).toBe(true);
+  });
+
+  it('compares week plans ignoring empty values', () => {
+    expect(areWeekPlansEqual({}, {})).toBe(true);
+    expect(
+      areWeekPlansEqual(
+        { 'mon-lunch': 'dish-1', 'tue-lunch': '' },
+        { 'mon-lunch': 'dish-1' },
+      ),
+    ).toBe(true);
+    expect(
+      areWeekPlansEqual({ 'mon-lunch': 'dish-1' }, { 'mon-lunch': 'dish-2' }),
+    ).toBe(false);
+    expect(
+      areWeekPlansEqual({ 'mon-lunch': 'dish-1' }, { 'tue-lunch': 'dish-1' }),
+    ).toBe(false);
   });
 });

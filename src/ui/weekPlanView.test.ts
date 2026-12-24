@@ -584,4 +584,449 @@ describe('WeekPlan and shopping list integration in main.ts', () => {
       document.querySelector<HTMLElement>('.shopping-trigger-badge')?.hidden,
     ).toBe(true);
   });
+
+  it('inserts from sidebar, moves, swaps, preserves sidebar search, skips no-op writes, and rolls back on save failure', async () => {
+    const dishes: Dish[] = [
+      { id: 'pasta', name: 'Spaghetti', ingredients: ['makaron 500 g'] },
+      { id: 'soup', name: 'Zupa pomidorowa', ingredients: ['pomidory'] },
+    ];
+    saveDishes(window.localStorage, dishes);
+    saveWeekPlan(window.localStorage, {});
+
+    await bootApp();
+
+    const searchInput = document.querySelector<HTMLInputElement>(
+      '#week-plan-dish-search',
+    );
+    expect(searchInput).not.toBeNull();
+    expect(searchInput?.id).not.toBe('dish-picker-search');
+
+    // Type into sidebar search and verify filtering
+    if (searchInput) {
+      searchInput.value = 'zupa';
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const filteredSidebarDishes = Array.from(
+      document.querySelectorAll<HTMLElement>('.week-plan-sidebar-dish'),
+    );
+    expect(filteredSidebarDishes).toHaveLength(1);
+    expect(filteredSidebarDishes[0].dataset.dishId).toBe('soup');
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+
+    // Drag 'soup' from sidebar onto mon-lunch -> writes once (weekPlan + shopping), updates shopping list, keeps search text
+    const monLunchSlot = document.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="mon-lunch"]',
+    );
+    filteredSidebarDishes[0].dispatchEvent(
+      new Event('dragstart', { bubbles: true, cancelable: true }),
+    );
+    monLunchSlot?.dispatchEvent(
+      new Event('dragover', { bubbles: true, cancelable: true }),
+    );
+    expect(
+      monLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(true);
+    monLunchSlot?.dispatchEvent(
+      new Event('drop', { bubbles: true, cancelable: true }),
+    );
+
+    expect(loadWeekPlan(window.localStorage)).toEqual({ 'mon-lunch': 'soup' });
+    expect(setItemSpy).toHaveBeenCalledTimes(2); // 1 weekPlan + 1 shopping in single commitWeekPlanChange
+    expect(
+      document.querySelector('.shopping-list-plan-summary')?.textContent,
+    ).toBe('Z planu tygodnia: 1');
+    expect(
+      document.querySelector('.shopping-list-ingredient')?.textContent,
+    ).toBe('pomidory');
+
+    // Sidebar search query is preserved after re-render
+    const searchInputAfterDrop = document.querySelector<HTMLInputElement>(
+      '#week-plan-dish-search',
+    );
+    expect(searchInputAfterDrop?.value).toBe('zupa');
+    expect(
+      document.querySelectorAll('.week-plan-sidebar-dish'),
+    ).toHaveLength(1);
+
+    // Dropping the same dish onto mon-lunch again is a no-op -> zero storage writes
+    setItemSpy.mockClear();
+    const soupSidebarItem = document.querySelector<HTMLElement>(
+      '.week-plan-sidebar-dish[data-dish-id="soup"]',
+    );
+    const monLunchSlot2 = document.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="mon-lunch"]',
+    );
+    soupSidebarItem?.dispatchEvent(
+      new Event('dragstart', { bubbles: true, cancelable: true }),
+    );
+    monLunchSlot2?.dispatchEvent(
+      new Event('drop', { bubbles: true, cancelable: true }),
+    );
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    // Clear sidebar search and drop 'pasta' onto tue-dinner
+    if (searchInputAfterDrop) {
+      searchInputAfterDrop.value = '';
+      searchInputAfterDrop.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const pastaSidebarItem = document.querySelector<HTMLElement>(
+      '.week-plan-sidebar-dish[data-dish-id="pasta"]',
+    );
+    const tueDinnerSlot = document.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="tue-dinner"]',
+    );
+    pastaSidebarItem?.dispatchEvent(
+      new Event('dragstart', { bubbles: true, cancelable: true }),
+    );
+    tueDinnerSlot?.dispatchEvent(
+      new Event('drop', { bubbles: true, cancelable: true }),
+    );
+    expect(loadWeekPlan(window.localStorage)).toEqual({
+      'mon-lunch': 'soup',
+      'tue-dinner': 'pasta',
+    });
+
+    // Move 'soup' from mon-lunch to empty wed-breakfast
+    setItemSpy.mockClear();
+    const monLunchBtn = document.querySelector<HTMLButtonElement>(
+      '.week-plan-slot-button[data-slot="mon-lunch"]',
+    );
+    const wedBreakfastSlot = document.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="wed-breakfast"]',
+    );
+    monLunchBtn?.dispatchEvent(
+      new Event('dragstart', { bubbles: true, cancelable: true }),
+    );
+    wedBreakfastSlot?.dispatchEvent(
+      new Event('drop', { bubbles: true, cancelable: true }),
+    );
+    expect(loadWeekPlan(window.localStorage)).toEqual({
+      'wed-breakfast': 'soup',
+      'tue-dinner': 'pasta',
+    });
+    expect(setItemSpy).toHaveBeenCalledTimes(2);
+
+    // Swap wed-breakfast (soup) with tue-dinner (pasta)
+    setItemSpy.mockClear();
+    const wedBreakfastBtn = document.querySelector<HTMLButtonElement>(
+      '.week-plan-slot-button[data-slot="wed-breakfast"]',
+    );
+    const tueDinnerSlot2 = document.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="tue-dinner"]',
+    );
+    wedBreakfastBtn?.dispatchEvent(
+      new Event('dragstart', { bubbles: true, cancelable: true }),
+    );
+    tueDinnerSlot2?.dispatchEvent(
+      new Event('drop', { bubbles: true, cancelable: true }),
+    );
+    expect(loadWeekPlan(window.localStorage)).toEqual({
+      'wed-breakfast': 'pasta',
+      'tue-dinner': 'soup',
+    });
+    expect(setItemSpy).toHaveBeenCalledTimes(2);
+
+    // Failing save on drop rolls back and shows error
+    const originalSetItem = Storage.prototype.setItem;
+    setItemSpy.mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === SHOPPING_STORAGE_KEY) {
+        throw new Error('QuotaExceededError');
+      }
+      originalSetItem.call(this, key, value);
+    });
+
+    const pastaSidebarItem2 = document.querySelector<HTMLElement>(
+      '.week-plan-sidebar-dish[data-dish-id="pasta"]',
+    );
+    const friLunchSlot = document.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="fri-lunch"]',
+    );
+    pastaSidebarItem2?.dispatchEvent(
+      new Event('dragstart', { bubbles: true, cancelable: true }),
+    );
+    friLunchSlot?.dispatchEvent(
+      new Event('drop', { bubbles: true, cancelable: true }),
+    );
+    expect(document.querySelector('.week-plan-error')?.textContent).toBe(
+      'Nie udało się zapisać planu w przeglądarce.',
+    );
+    expect(loadWeekPlan(window.localStorage)).toEqual({
+      'wed-breakfast': 'pasta',
+      'tue-dinner': 'soup',
+    });
+  });
+});
+
+describe('weekPlanView drag and drop edge cases', () => {
+  let restorePolyfill: (() => void) | null = null;
+
+  beforeEach(() => {
+    restorePolyfill = installDialogPolyfill();
+  });
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    restorePolyfill?.();
+    restorePolyfill = null;
+  });
+
+  function createDragEvent(
+    type: string,
+    options?: {
+      relatedTarget?: EventTarget | null;
+      dataTransfer?: Record<string, unknown>;
+    },
+  ): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    if (options?.relatedTarget !== undefined) {
+      Object.defineProperty(event, 'relatedTarget', {
+        value: options.relatedTarget,
+      });
+    }
+    if (options?.dataTransfer !== undefined) {
+      Object.defineProperty(event, 'dataTransfer', {
+        value: options.dataTransfer,
+      });
+    }
+    return event;
+  }
+
+  it('preserves sidebar scroll position when the week plan is re-rendered', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: 'pasta', name: 'Spaghetti', ingredients: [] },
+      { id: 'soup', name: 'Zupa', ingredients: [] },
+    ];
+    const handlers = {
+      onSelectSlot: vi.fn(),
+      onClearSlot: vi.fn(),
+      onClearPlan: vi.fn(),
+    };
+    const getResults = () =>
+      container.querySelector<HTMLElement>('.week-plan-sidebar-results');
+
+    renderWeekPlan(container, {}, dishes, handlers);
+    const before = getResults();
+    expect(before?.scrollTop).toBe(0);
+    if (before) {
+      before.scrollTop = 120;
+    }
+
+    renderWeekPlan(container, { 'mon-lunch': 'soup' }, dishes, handlers);
+    expect(getResults()).not.toBe(before);
+    expect(getResults()?.scrollTop).toBe(120);
+
+    renderWeekPlan(container, {}, dishes, handlers, {
+      errorMessage: 'Nie udało się zapisać planu w przeglądarce.',
+    });
+    expect(getResults()?.scrollTop).toBe(120);
+  });
+
+  it('ignores foreign text, files, same-slot drops, and non-existent dishes', () => {
+    const container = document.createElement('div');
+    const onDropDish = vi.fn();
+    const onMoveOrSwapSlot = vi.fn();
+
+    renderWeekPlan(
+      container,
+      { 'mon-lunch': 'dish-1' },
+      DISHES,
+      {
+        onSelectSlot: vi.fn(),
+        onClearSlot: vi.fn(),
+        onClearPlan: vi.fn(),
+        onDropDish,
+        onMoveOrSwapSlot,
+      },
+    );
+
+    const tueLunchSlot = container.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="tue-lunch"]',
+    );
+    const monLunchSlot = container.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="mon-lunch"]',
+    );
+    const monLunchButton = container.querySelector<HTMLButtonElement>(
+      '.week-plan-slot-button[data-slot="mon-lunch"]',
+    );
+
+    // Foreign text drop without dragstart from this window
+    const foreignDragOver = createDragEvent('dragover', {
+      dataTransfer: {
+        types: ['text/plain'],
+        getData: () => 'dish-1',
+      },
+    });
+    tueLunchSlot?.dispatchEvent(foreignDragOver);
+    expect(foreignDragOver.defaultPrevented).toBe(false);
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(false);
+
+    const foreignDrop = createDragEvent('drop', {
+      dataTransfer: {
+        types: ['text/plain'],
+        getData: () => 'dish-1',
+      },
+    });
+    tueLunchSlot?.dispatchEvent(foreignDrop);
+    expect(onDropDish).not.toHaveBeenCalled();
+    expect(onMoveOrSwapSlot).not.toHaveBeenCalled();
+
+    // Foreign file drop
+    const fileDrop = createDragEvent('drop', {
+      dataTransfer: {
+        types: ['Files'],
+        files: [new File(['x'], 'recipe.txt')],
+      },
+    });
+    tueLunchSlot?.dispatchEvent(fileDrop);
+    expect(onDropDish).not.toHaveBeenCalled();
+    expect(onMoveOrSwapSlot).not.toHaveBeenCalled();
+
+    // Same-slot drop does not highlight or call handler
+    monLunchButton?.dispatchEvent(createDragEvent('dragstart'));
+    const sameSlotOver = createDragEvent('dragover');
+    monLunchSlot?.dispatchEvent(sameSlotOver);
+    expect(sameSlotOver.defaultPrevented).toBe(false);
+    expect(
+      monLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(false);
+    monLunchSlot?.dispatchEvent(createDragEvent('drop'));
+    expect(onMoveOrSwapSlot).not.toHaveBeenCalled();
+
+    // Non-existent dish id in plan is not draggable and cannot be dropped
+    const ghostContainer = document.createElement('div');
+    renderWeekPlan(
+      ghostContainer,
+      { 'mon-lunch': 'missing-dish' },
+      DISHES,
+      {
+        onSelectSlot: vi.fn(),
+        onClearSlot: vi.fn(),
+        onClearPlan: vi.fn(),
+        onDropDish,
+        onMoveOrSwapSlot,
+      },
+    );
+    const ghostButton = ghostContainer.querySelector<HTMLButtonElement>(
+      '.week-plan-slot-button[data-slot="mon-lunch"]',
+    );
+    expect(ghostButton?.draggable).toBe(false);
+  });
+
+  it('clears drop highlight on dragleave, dragend, and Escape without closing the week plan dialog', () => {
+    const dialog = createDialog({
+      id: 'test-dnd-week-plan-dialog',
+      title: 'Plan tygodnia',
+      initialFocus: '.week-plan-slot-button',
+    });
+    const onDropDish = vi.fn();
+    const onMoveOrSwapSlot = vi.fn();
+
+    renderWeekPlan(
+      dialog.body,
+      { 'mon-lunch': 'dish-1' },
+      DISHES,
+      {
+        onSelectSlot: vi.fn(),
+        onClearSlot: vi.fn(),
+        onClearPlan: vi.fn(),
+        onDropDish,
+        onMoveOrSwapSlot,
+      },
+    );
+
+    document.body.append(dialog.element);
+    dialog.open();
+    expect(dialog.element.open).toBe(true);
+
+    const sidebarDish = dialog.body.querySelector<HTMLElement>(
+      '.week-plan-sidebar-dish[data-dish-id="dish-1"]',
+    );
+    const tueLunchSlot = dialog.body.querySelector<HTMLElement>(
+      '.week-plan-slot[data-slot="tue-lunch"]',
+    );
+    const tueLunchButton = dialog.body.querySelector<HTMLButtonElement>(
+      '.week-plan-slot-button[data-slot="tue-lunch"]',
+    );
+
+    // Start drag and hover over tue-lunch
+    sidebarDish?.dispatchEvent(createDragEvent('dragstart'));
+    tueLunchSlot?.dispatchEvent(createDragEvent('dragenter'));
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(true);
+
+    // Moving into a child inside slotBox keeps highlight
+    tueLunchSlot?.dispatchEvent(
+      createDragEvent('dragleave', { relatedTarget: tueLunchButton }),
+    );
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(true);
+
+    // Leaving slotBox clears highlight
+    tueLunchSlot?.dispatchEvent(
+      createDragEvent('dragleave', { relatedTarget: document.body }),
+    );
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(false);
+
+    // Hover again, then press Escape -> cancels drag, clears highlight, keeps dialog OPEN
+    tueLunchSlot?.dispatchEvent(createDragEvent('dragover'));
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(true);
+    expect(
+      sidebarDish?.classList.contains('week-plan-sidebar-dish--dragging'),
+    ).toBe(true);
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    expect(dialog.element.open).toBe(true);
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(false);
+    expect(
+      sidebarDish?.classList.contains('week-plan-sidebar-dish--dragging'),
+    ).toBe(false);
+
+    // Dropping after Escape does nothing
+    tueLunchSlot?.dispatchEvent(createDragEvent('drop'));
+    expect(onDropDish).not.toHaveBeenCalled();
+
+    // Dragend also clears highlight when dropped outside
+    sidebarDish?.dispatchEvent(createDragEvent('dragstart'));
+    tueLunchSlot?.dispatchEvent(createDragEvent('dragover'));
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(true);
+    sidebarDish?.dispatchEvent(createDragEvent('dragend'));
+    expect(
+      tueLunchSlot?.classList.contains('week-plan-slot--drop-target'),
+    ).toBe(false);
+
+    // Pressing Escape when NOT dragging closes the dialog normally
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(dialog.element.open).toBe(false);
+  });
 });
