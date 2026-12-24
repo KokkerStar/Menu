@@ -4,6 +4,7 @@ import { appTitle } from './domain/appTitle';
 import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish, type Dish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
+import { newId } from './domain/newId';
 import {
   addToPantry,
   canCook,
@@ -13,6 +14,12 @@ import {
   pantryItemsForDish,
   removeFromPantry,
 } from './domain/pantry';
+import {
+  createProduct,
+  knownStores,
+  removeProduct,
+  saveProduct,
+} from './domain/product';
 import {
   addCustom,
   buildShoppingList,
@@ -49,6 +56,7 @@ import {
   PANTRY_STORAGE_KEY,
   savePantry,
 } from './storage/pantryStorage';
+import { loadProducts, saveProducts } from './storage/productStorage';
 import { saveAllOrNothing } from './storage/saveAllOrNothing';
 import {
   loadShopping,
@@ -81,6 +89,8 @@ import {
 } from './ui/headerActions';
 import { renderMenu, type MenuDishError } from './ui/menuView';
 import { renderPantry } from './ui/pantryView';
+import { renderProductForm } from './ui/productForm';
+import { renderProductsPanel } from './ui/productsPanel';
 import { renderRandomPick } from './ui/randomPick';
 import { renderSearchBar } from './ui/searchBar';
 import { renderShoppingList } from './ui/shoppingListView';
@@ -96,6 +106,8 @@ const SAVE_COOKED_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądar
 const SAVE_DISH_ERROR_MESSAGE = 'Nie udało się zapisać danych w przeglądarce.';
 const SAVE_SHOPPING_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
 const SAVE_PANTRY_ERROR_MESSAGE = 'Nie udało się zapisać listy w przeglądarce.';
+const SAVE_PRODUCTS_ERROR_MESSAGE =
+  'Nie udało się zapisać słownika w przeglądarce.';
 const SAVE_WEEK_PLAN_ERROR_MESSAGE =
   'Nie udało się zapisać planu w przeglądarce.';
 const SAVE_THEME_ERROR_MESSAGE =
@@ -1651,7 +1663,132 @@ if (app) {
     },
   });
 
-  settingsSections.append(themeSection, backupSection);
+  let products = loadProducts(window.localStorage);
+
+  const productsDialog = createDialog({
+    id: 'products-dialog',
+    title: 'Słownik produktów',
+    initialFocus: '.products-add',
+  });
+  const productFormDialog = createDialog({
+    id: 'product-form-dialog',
+    title: 'Dodaj produkt',
+    initialFocus: '#product-name',
+  });
+
+  // Przypadkowo zamknięty formularz zachowuje wpisane dane do zapisu lub „Anuluj”
+  let productFormTarget: string | null = null;
+
+  const closeProductForm = (): void => {
+    productFormTarget = null;
+    productFormDialog.close();
+    productFormDialog.body.replaceChildren();
+  };
+
+  const openProductForm = (id: string | null): void => {
+    productsPanel.clearMessages();
+    const target = id ?? 'new';
+    if (productFormTarget !== target) {
+      const product = products.find((item) => item.id === id) ?? null;
+      const title =
+        productFormDialog.element.querySelector<HTMLHeadingElement>(
+          '.app-dialog-title',
+        );
+      if (title) {
+        title.textContent = product ? 'Edytuj produkt' : 'Dodaj produkt';
+      }
+      renderProductForm(productFormDialog.body, {
+        product,
+        stores: knownStores(products),
+        onSave: (input) => {
+          const result = createProduct(input, product?.id ?? newId(), products);
+          if ('errors' in result) {
+            return result.errors;
+          }
+
+          const nextProducts = saveProduct(products, result.product);
+          try {
+            saveProducts(window.localStorage, nextProducts);
+          } catch {
+            return SAVE_PRODUCTS_ERROR_MESSAGE;
+          }
+
+          products = nextProducts;
+          productsPanel.update(products);
+          closeProductForm();
+          productsPanel.showStatus(
+            `${product ? 'Zapisano' : 'Dodano'} produkt: ${result.product.name}.`,
+          );
+          if (product) {
+            productsPanel.focusProduct(product.id);
+          } else {
+            productsPanel.focusAdd();
+          }
+          return null;
+        },
+        onCancel: closeProductForm,
+      });
+      productFormTarget = target;
+    }
+    productFormDialog.open();
+  };
+
+  const productsPanel = renderProductsPanel(productsDialog.body, products, {
+    onAdd: () => openProductForm(null),
+    onEdit: openProductForm,
+    onRemove: (id) => {
+      const product = products.find((item) => item.id === id);
+      if (
+        !product ||
+        !window.confirm(`Usunąć produkt „${product.name}” ze słownika?`)
+      ) {
+        return;
+      }
+
+      const nextProducts = removeProduct(products, id);
+      try {
+        saveProducts(window.localStorage, nextProducts);
+      } catch {
+        productsPanel.showError(SAVE_PRODUCTS_ERROR_MESSAGE);
+        return;
+      }
+
+      products = nextProducts;
+      if (productFormTarget === id) {
+        closeProductForm();
+      }
+      productsPanel.update(products);
+      productsPanel.showStatus(`Usunięto produkt: ${product.name}.`);
+      productsPanel.focusAdd();
+    },
+  });
+  productsDialog.body.classList.add('products-panel');
+
+  const productsSection = document.createElement('section');
+  productsSection.className = 'products-section';
+  productsSection.setAttribute('aria-label', 'Słownik produktów');
+  const productsHeading = document.createElement('h3');
+  productsHeading.className = 'backup-heading';
+  productsHeading.textContent = 'Słownik produktów';
+  const productsDescription = document.createElement('p');
+  productsDescription.className = 'backup-description';
+  productsDescription.textContent =
+    'Produkty z kaloriami z etykiety, zapisane w tej przeglądarce. Kopia zapasowa jeszcze ich nie zawiera.';
+  const productsOpenButton = document.createElement('button');
+  productsOpenButton.type = 'button';
+  productsOpenButton.className = 'backup-button products-open';
+  productsOpenButton.textContent = 'Otwórz słownik';
+  productsOpenButton.addEventListener('click', () => {
+    productsPanel.clearMessages();
+    productsDialog.open();
+  });
+  productsSection.append(
+    productsHeading,
+    productsDescription,
+    productsOpenButton,
+  );
+
+  settingsSections.append(themeSection, productsSection, backupSection);
   settingsDialog.body.append(settingsSections);
 
   headerActions = renderHeaderActions(
@@ -1701,6 +1838,8 @@ if (app) {
     shoppingCustomDialog.element,
     pantryCustomDialog.element,
     settingsDialog.element,
+    productsDialog.element,
+    productFormDialog.element,
   );
   app.replaceChildren(page);
 }
