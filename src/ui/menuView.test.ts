@@ -476,4 +476,39 @@ describe('renderMenu', () => {
       '<img src=x onerror=alert(1)>',
     );
   });
+
+  it('renders nutrition under ingredients, before availability, as plain text', () => {
+    const container = document.createElement('div');
+    const dishes: Dish[] = [
+      { id: '1', name: 'Makaron', ingredients: ['makaron 100 g'] },
+      { id: '2', name: 'Tosty', ingredients: ['ser'] },
+      { id: '3', name: 'Woda', ingredients: [] },
+    ];
+    const texts = new Map([
+      ['1', { summary: 'Całe danie: 350 kcal', missing: null }],
+      ['2', { summary: 'co najmniej 5 kcal', missing: '<b>ser</b>' }],
+    ]);
+
+    renderMenu(
+      container,
+      dishes,
+      undefined,
+      undefined,
+      undefined,
+      () => 'Masz wszystko',
+      undefined,
+      undefined,
+      (dish) => texts.get(dish.id) ?? null,
+    );
+
+    const lines = Array.from(container.querySelectorAll('article'), (article) =>
+      Array.from(article.querySelectorAll('p'), (line) => line.textContent),
+    );
+    expect(lines).toEqual([
+      ['makaron 100 g', 'Całe danie: 350 kcal', 'Masz wszystko'],
+      ['ser', 'co najmniej 5 kcal', '<b>ser</b>', 'Masz wszystko'],
+      ['', 'Masz wszystko'],
+    ]);
+    expect(container.querySelector('b')).toBeNull();
+  });
 });

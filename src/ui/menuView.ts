@@ -1,4 +1,5 @@
 import { type Dish, formatIngredients } from '../domain/dish';
+import type { NutritionText } from '../domain/nutrition';
 
 const EMPTY_MENU_MESSAGE =
   'Karta jest pusta — kliknij + u góry i dodaj pierwsze danie.';
@@ -33,6 +34,7 @@ export function renderMenu(
   availability?: (dish: Dish) => string | null,
   cooking?: MenuCooking,
   dishError?: MenuDishError | null,
+  nutrition?: (dish: Dish) => NutritionText | null,
 ): void {
   if (dishes.length === 0) {
     const empty = document.createElement('p');
@@ -87,6 +89,21 @@ export function renderMenu(
       article.append(header, ingredients);
     } else {
       article.append(name, ingredients);
+    }
+
+    const nutritionText = nutrition?.(dish) ?? null;
+    if (nutritionText !== null) {
+      const nutritionEl = document.createElement('p');
+      nutritionEl.className = 'dish-nutrition';
+      nutritionEl.textContent = nutritionText.summary;
+      article.append(nutritionEl);
+
+      if (nutritionText.missing !== null) {
+        const missingEl = document.createElement('p');
+        missingEl.className = 'dish-nutrition-missing';
+        missingEl.textContent = nutritionText.missing;
+        article.append(missingEl);
+      }
     }
 
     if (availability) {

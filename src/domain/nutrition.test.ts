@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import type { Dish } from './dish';
+import { calculateDishNutrition, describeDishNutrition } from './nutrition';
+import type { Product } from './product';
+
+function makeProduct(name: string, overrides: Partial<Product> = {}): Product {
+  return {
+    id: name,
+    name,
+    ingredientNames: [],
+    basis: 'g',
+    kcal: 100,
+    unitAmounts: {},
+    ...overrides,
+  };
+}
+
+function makeDish(...ingredients: string[]): Dish {
+  return { id: 'd', name: 'Danie', ingredients };
+}
+
+const pasta = makeProduct('Makaron Lidl', {
+  ingredientNames: ['makaron'],
+  kcal: 350,
+  protein: 12,
+  fat: 1.5,
+  carbs: 70,
+  unitAmounts: { opak: 500 },
+});
+const eggs = makeProduct('jajka', {
+  kcal: 140,
+  protein: 12.5,
+  fat: 10,
+  carbs: 1,
+  unitAmounts: { szt: 60 },
+});
+const oil = makeProduct('oliwa', { kcal: 884, fat: 100 });
+const salt = makeProduct('sól', { kcal: 0 });
+const milk = makeProduct('mleko', { basis: 'ml', kcal: 50 });
+const products = [pasta, eggs, oil, salt, milk];
+
+function kcalOf(...ingredients: string[]): number {
+  return calculateDishNutrition(makeDish(...ingredients), products).kcal;
+}
+
+function missingOf(...ingredients: string[]) {
+  return calculateDishNutrition(makeDish(...ingredients), products).missing;
+}
+
+function describeText(...ingredients: string[]) {
+  return describeDishNutrition(makeDish(...ingredients), products);
+}
+
+describe('calculateDishNutrition', () => {
+  it('counts amounts in the product unit, including kg and l', () => {
+    expect(kcalOf('makaron 0,5 kg')).toBe(1750);
+    expect(kcalOf('200 g makaron')).toBe(700);
+    expect(kcalOf('mleko 1,5 l')).toBe(750);
+  });
+
+  it('uses the conversion of the product for pieces and packages', () => {
+    expect(kcalOf('jajka 3')).toBeCloseTo(252);
+    expect(kcalOf('makaron 1 opak.')).toBe(kcalOf('makaron 500 g'));
+  });
+
+  it('reports why an ingredient was not counted and still sums the rest', () => {
+    const result = calculateDishNutrition(
+      makeDish(
+        'makaron 100 g',
+        'masło 20 g',
+        'oliwa',
+        'makaron 2 szklanki',
+        'oliwa 30 ml',
+        'jajka 1 opak.',
+      ),
+      products,
+    );
+
+    expect(result).toEqual({
+      kcal: 350,
+      protein: null,
+      fat: null,
+      carbs: null,
+      countedIngredients: 1,
+      missing: [
+        { name: 'masło', reason: 'no-product' },
+        { name: 'oliwa', reason: 'no-amount' },
+        {
+          name: 'makaron',
+          reason: 'no-conversion',
+          conversion: { from: 'szklanka', to: 'g' },
+        },
+        {
+          name: 'jajka',
+          reason: 'no-conversion',
+          conversion: { from: 'opak', to: 'g' },
+        },
+      ],
+    });
+  });
+
+  it('never converts between g and ml', () => {
+    expect(missingOf('oliwa 30 ml')).toEqual([
+      {
+        name: 'oliwa',
+        reason: 'no-conversion',
+        conversion: { from: 'ml', to: 'g' },
+      },
+    ]);
+    expect(missingOf('mleko 100 g')[0].reason).toBe('no-conversion');
+  });
+
+  it('counts a zero product as zero without amount or conversion', () => {
+    const result = calculateDishNutrition(
+      makeDish('makaron 100 g', 'sól', 'sól 1 łyżeczka'),
+      products,
+    );
+
+    expect(result).toMatchObject({
+      kcal: 350,
+      protein: 12,
+      fat: 1.5,
+      carbs: 70,
+      countedIngredients: 3,
+      missing: [],
+    });
+  });
+
+  it('does not treat a product with 0 kcal and some macros as zero', () => {
+    const sweetener = makeProduct('erytrytol', { kcal: 0, carbs: 100 });
+
+    expect(
+      calculateDishNutrition(makeDish('erytrytol'), [sweetener]).missing,
+    ).toEqual([{ name: 'erytrytol', reason: 'no-amount' }]);
+  });
+
+  it('counts a repeated ingredient twice but lists it once when missing', () => {
+    expect(kcalOf('makaron 100 g', 'Makaron 100 g')).toBe(700);
+    expect(missingOf('masło 10 g', 'Masło')).toEqual([
+      { name: 'masło', reason: 'no-product' },
+    ]);
+  });
+
+  it('gives a macro only when every ingredient has it', () => {
+    const result = calculateDishNutrition(
+      makeDish('makaron 100 g', 'oliwa 10 g'),
+      products,
+    );
+
+    expect(result.missing).toEqual([]);
+    expect(result.protein).toBeNull();
+    expect(result.fat).toBeCloseTo(11.5);
+    expect(result.carbs).toBeNull();
+  });
+});
+
+describe('describeDishNutrition', () => {
+  it('describes a complete dish and skips unknown macros', () => {
+    expect(describeText('makaron 100 g', 'jajka 1', 'sól')).toEqual({
+      summary:
+        'Całe danie: 434 kcal · białko 19,5 g · tłuszcz 7,5 g · węglowodany 70,6 g',
+      missing: null,
+    });
+    expect(describeText('makaron 100 g', 'oliwa 10 g')?.summary).toBe(
+      'Całe danie: 438 kcal · tłuszcz 11,5 g',
+    );
+  });
+
+  it('marks an incomplete sum and says what is missing', () => {
+    expect(
+      describeText(
+        'makaron 1 kg',
+        'masło',
+        'jajka 1 opak.',
+        'oliwa',
+        'mleko 1 szklanka',
+      ),
+    ).toEqual({
+      summary: 'Całe danie: co najmniej 3500 kcal',
+      missing:
+        'Brak danych kcal: masło (nie ma w słowniku), jajka (ile waży 1 opak.?), oliwa (brak ilości), mleko (ile ml ma 1 szklanka?)',
+    });
+    expect(describeText('makaron 100 g', 'oliwa 30 ml')?.missing).toBe(
+      'Brak danych kcal: oliwa (podaj ilość w g)',
+    );
+  });
+
+  it('says there is no data when nothing useful was counted', () => {
+    const noData = { summary: 'Brak danych kcal', missing: null };
+
+    expect(describeText('masło')).toEqual(noData);
+    expect(describeText('masło', 'sól')).toEqual(noData);
+  });
+
+  it('shows 0 kcal for a complete dish without calories', () => {
+    expect(describeText('sól')?.summary).toBe(
+      'Całe danie: 0 kcal · białko 0 g · tłuszcz 0 g · węglowodany 0 g',
+    );
+  });
+
+  it('returns null for an empty dish or an empty dictionary', () => {
+    expect(describeText()).toBeNull();
+    expect(describeDishNutrition(makeDish('makaron 1 kg'), [])).toBeNull();
+  });
+
+  it('becomes incomplete when a product is removed', () => {
+    const dish = makeDish('makaron 100 g', 'jajka 1');
+
+    expect(describeDishNutrition(dish, [pasta])?.summary).toBe(
+      'Całe danie: co najmniej 350 kcal',
+    );
+  });
+
+  it('rounds the sum, not each ingredient', () => {
+    const small = ['a', 'b', 'c'].map((name) => makeProduct(name, { kcal: 4 }));
+
+    expect(
+      describeDishNutrition(makeDish('a 10 g', 'b 10 g', 'c 10 g'), small)
+        ?.summary,
+    ).toBe('Całe danie: 1 kcal');
+  });
+});

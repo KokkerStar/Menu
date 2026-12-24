@@ -497,6 +497,24 @@ h1 {
   overflow-wrap: break-word;
 }
 
+.dish-nutrition,
+.dish-nutrition-missing {
+  margin: 0.4rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.dish-nutrition {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dish-nutrition-missing {
+  margin-top: 0.1rem;
+  color: var(--text-muted);
+}
+
 .dish-availability {
   margin: 0.4rem 0 0;
   font-size: 0.85rem;
