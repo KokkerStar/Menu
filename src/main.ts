@@ -5,6 +5,7 @@ import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish, type Dish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import { newId } from './domain/newId';
+import { describeDishNutrition } from './domain/nutrition';
 import {
   addToPantry,
   canCook,
@@ -171,6 +172,7 @@ if (app) {
 
   let dishes = loadDishes(window.localStorage);
   let pantry = loadPantry(window.localStorage);
+  let products = loadProducts(window.localStorage);
   const initialShopping = loadShopping(window.localStorage);
   let selectedIds = keepExisting(initialShopping.dishIds, dishes);
   let customItems = initialShopping.custom;
@@ -1235,6 +1237,7 @@ if (app) {
       createAvailabilityLabel(pantry),
       cooking,
       dishError,
+      (dish) => describeDishNutrition(dish, products),
     );
 
     if (editingId !== null) {
@@ -1663,8 +1666,6 @@ if (app) {
     },
   });
 
-  let products = loadProducts(window.localStorage);
-
   const productsDialog = createDialog({
     id: 'products-dialog',
     title: 'Słownik produktów',
@@ -1714,6 +1715,7 @@ if (app) {
           }
 
           products = nextProducts;
+          updateMenu();
           productsPanel.update(products);
           closeProductForm();
           productsPanel.showStatus(
@@ -1754,6 +1756,7 @@ if (app) {
       }
 
       products = nextProducts;
+      updateMenu();
       if (productFormTarget === id) {
         closeProductForm();
       }
