@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Dish } from '../domain/dish';
-import { renderAddDishForm } from './addDishForm';
+import { renderAddDishForm, type ProductSuggestion } from './addDishForm';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -199,5 +199,100 @@ describe('renderAddDishForm', () => {
     expect(addedDish.id).toMatch(/^id-[a-z0-9]+-[a-z0-9]+$/);
     expect(addedDish.name).toBe('Kanapki');
     expect(addedDish.ingredients).toEqual(['chleb', 'masło', 'ser']);
+  });
+
+  it('passes servings to the dish and clears the field', () => {
+    const container = document.createElement('div');
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
+    renderAddDishForm(container, onAdd);
+    const servings = container.querySelector<HTMLInputElement>(
+      '#dish-servings-input',
+    );
+
+    container.querySelector<HTMLInputElement>('input')!.value = 'Zupa';
+    servings!.value = '4';
+    submitForm(container);
+
+    expect(onAdd.mock.calls[0][0].servings).toBe(4);
+    expect(servings!.value).toBe('');
+  });
+
+  it('shows a servings error at its field and keeps the rest of the form', () => {
+    const container = document.createElement('div');
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
+    renderAddDishForm(container, onAdd);
+    const nameInput = container.querySelector<HTMLInputElement>('input');
+    const servings = container.querySelector<HTMLInputElement>(
+      '#dish-servings-input',
+    );
+
+    nameInput!.value = 'Zupa';
+    servings!.value = '2,5';
+    submitForm(container);
+
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(container.querySelector('#dish-servings-error')?.textContent).toBe(
+      'Podaj całą liczbę porcji od 1 do 50 albo zostaw puste.',
+    );
+    expect(servings!.getAttribute('aria-invalid')).toBe('true');
+    expect(nameInput!.value).toBe('Zupa');
+    expect(nameInput!.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('shows the product field only when the dictionary has products', () => {
+    const container = document.createElement('div');
+    let products: ProductSuggestion[] = [];
+    const form = renderAddDishForm(container, () => null, {
+      getProducts: () => products,
+    });
+    const field = container.querySelector<HTMLElement>('.dish-product-field');
+    expect(field?.hidden).toBe(true);
+
+    products = [{ name: 'Makaron Lidl', ingredient: 'makaron' }];
+    form.refreshProducts();
+
+    expect(field?.hidden).toBe(false);
+    expect(
+      Array.from(field!.querySelectorAll('option'), (option) => option.value),
+    ).toEqual(['Makaron Lidl']);
+  });
+
+  it('adds a product by suggestion, Enter or button, without submitting', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const onAdd = vi.fn<(dish: Dish) => string | null>(() => null);
+    renderAddDishForm(container, onAdd, {
+      getProducts: () => [
+        { name: 'Makaron Lidl', ingredient: 'makaron' },
+        { name: 'Masło', ingredient: 'Masło' },
+      ],
+    });
+    const input = container.querySelector<HTMLInputElement>('#dish-product-input')!;
+    const ingredients = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    const error = container.querySelector<HTMLElement>('#dish-product-error')!;
+
+    input.value = 'Makaron Lidl';
+    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
+    expect(ingredients.value).toBe('');
+    input.dispatchEvent(
+      new InputEvent('input', { inputType: 'insertReplacementText' }),
+    );
+    expect(ingredients.value).toBe('makaron');
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(ingredients);
+
+    input.value = ' masło ';
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(ingredients.value).toBe('makaron, Masło');
+
+    input.value = 'ryż';
+    container.querySelector<HTMLButtonElement>('.dish-product-add')!.click();
+    expect(error.hidden).toBe(false);
+    expect(input.value).toBe('ryż');
+    expect(ingredients.value).toBe('makaron, Masło');
+    expect(onAdd).not.toHaveBeenCalled();
+    container.remove();
   });
 });

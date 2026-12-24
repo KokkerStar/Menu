@@ -1553,6 +1553,55 @@ h1 {
   overflow-wrap: break-word;
 }
 
+.dish-field-error {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-error);
+  overflow-wrap: break-word;
+}
+
+.form-field.dish-product-field[hidden] {
+  display: none;
+}
+
+.dish-product-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.form-input.dish-product-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.form-input.dish-servings-input {
+  max-width: 8rem;
+}
+
+.dish-product-add {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.dish-product-add:hover {
+  border-color: var(--border-focus);
+}
+
+.dish-product-add:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
 .products-section {
   min-width: 0;
   padding-bottom: 1.25rem;

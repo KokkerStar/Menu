@@ -86,4 +86,19 @@ describe('dishStorage', () => {
     );
     expect(loadDishes(storage)).toEqual([]);
   });
+
+  it('keeps valid servings and drops only the broken value', () => {
+    const storage = createMemoryStorage();
+    const dish = { id: '1', name: 'Zupa', ingredients: ['woda'] };
+
+    saveDishes(storage, [{ ...dish, servings: 4 }]);
+    expect(loadDishes(storage)).toEqual([{ ...dish, servings: 4 }]);
+
+    for (const servings of [0, 2.5, 51, '4', null]) {
+      storage.setItem(STORAGE_KEY, JSON.stringify([{ ...dish, servings }]));
+      const [loaded] = loadDishes(storage);
+      expect(loaded).toEqual(dish);
+      expect('servings' in loaded).toBe(false);
+    }
+  });
 });

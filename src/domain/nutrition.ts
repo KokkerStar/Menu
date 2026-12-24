@@ -175,24 +175,34 @@ export function describeDishNutrition(
     return null;
   }
 
+  const { servings } = dish;
   const kcal = roundTo(nutrition.kcal, 0);
+  const describeKcal = (prefix: string): string => {
+    const total = `${prefix}${formatDecimal(kcal)} kcal`;
+    if (servings === undefined) {
+      return `Całe danie: ${total}`;
+    }
+    const perServing = formatDecimal(roundTo(nutrition.kcal / servings, 0));
+    return `Porcja: ${prefix}${perServing} kcal (całe danie: ${total}, porcje: ${servings})`;
+  };
+
   if (missing.length > 0) {
     // „Co najmniej 0 kcal” nic nie mówi, np. gdy policzona jest tylko sól
     if (kcal === 0) {
       return { summary: NO_DATA_TEXT, missing: null };
     }
     return {
-      summary: `Całe danie: co najmniej ${formatDecimal(kcal)} kcal`,
+      summary: describeKcal('co najmniej '),
       missing: `${NO_DATA_TEXT}: ${missing.map(missingText).join(', ')}`,
     };
   }
 
-  const parts = [`${formatDecimal(kcal)} kcal`];
+  const parts = [describeKcal('')];
   for (const { field, label } of MACROS) {
     const value = nutrition[field];
     if (value !== null) {
-      parts.push(`${label} ${formatDecimal(roundTo(value, 1))} g`);
+      parts.push(`${label} ${formatDecimal(roundTo(value / (servings ?? 1), 1))} g`);
     }
   }
-  return { summary: `Całe danie: ${parts.join(' · ')}`, missing: null };
+  return { summary: parts.join(' · '), missing: null };
 }

@@ -20,6 +20,7 @@ import {
   knownStores,
   removeProduct,
   saveProduct,
+  searchProducts,
 } from './domain/product';
 import {
   addCustom,
@@ -173,6 +174,11 @@ if (app) {
   let dishes = loadDishes(window.localStorage);
   let pantry = loadPantry(window.localStorage);
   let products = loadProducts(window.localStorage);
+  const getProductSuggestions = () =>
+    searchProducts(products, '').map(({ name, ingredientNames }) => ({
+      name,
+      ingredient: ingredientNames[0] ?? name,
+    }));
   const initialShopping = loadShopping(window.localStorage);
   let selectedIds = keepExisting(initialShopping.dishIds, dishes);
   let customItems = initialShopping.custom;
@@ -1249,10 +1255,16 @@ if (app) {
         renderEditDishForm(
           editingArticle,
           editingDish,
-          (name, ingredientsText) => {
-            const result = updateDish(dishes, editingDish.id, name, ingredientsText);
+          ({ name, ingredientsText, servingsText }) => {
+            const result = updateDish(
+              dishes,
+              editingDish.id,
+              name,
+              ingredientsText,
+              servingsText,
+            );
             if ('error' in result) {
-              return { kind: 'name', message: result.error };
+              return { kind: result.field ?? 'name', message: result.error };
             }
             const beforeSplit = getSplitShoppingList();
             const nextDishes = result;
@@ -1304,9 +1316,10 @@ if (app) {
           },
           {
             draft: editDraft ?? undefined,
-            onDraftChange: (name, ingredientsText) => {
-              editDraft = { name, ingredientsText };
+            onDraftChange: (draft) => {
+              editDraft = draft;
             },
+            products: getProductSuggestions(),
           },
         );
       }
@@ -1438,7 +1451,7 @@ if (app) {
     initialFocus: '#dish-name-input',
   });
 
-  renderAddDishForm(addDishDialog.body, (newDish) => {
+  const handleAddDish = (newDish: Dish): string | null => {
     const nextDishes = [...dishes, newDish];
     try {
       saveDishes(window.localStorage, nextDishes);
@@ -1453,6 +1466,9 @@ if (app) {
     addDishStatus.textContent = `Dodano danie: ${newDish.name}.`;
     addDishStatus.hidden = false;
     return null;
+  };
+  const addDishForm = renderAddDishForm(addDishDialog.body, handleAddDish, {
+    getProducts: getProductSuggestions,
   });
 
   const settingsDialog = createDialog({
@@ -1776,7 +1792,7 @@ if (app) {
   const productsDescription = document.createElement('p');
   productsDescription.className = 'backup-description';
   productsDescription.textContent =
-    'Produkty z kaloriami z etykiety, zapisane w tej przeglądarce. Kopia zapasowa jeszcze ich nie zawiera.';
+    'Produkty z kaloriami z etykiety, zapisane w tej przeglądarce. Kopia zapasowa nie zawiera jeszcze słownika ani liczby porcji.';
   const productsOpenButton = document.createElement('button');
   productsOpenButton.type = 'button';
   productsOpenButton.className = 'backup-button products-open';
@@ -1801,6 +1817,7 @@ if (app) {
       onAddDish: () => {
         addDishStatus.textContent = '';
         addDishStatus.hidden = true;
+        addDishForm.refreshProducts();
         addDishDialog.open();
       },
       onOpenWeekPlan: () => {

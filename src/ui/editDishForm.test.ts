@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { Dish } from '../domain/dish';
-import { renderEditDishForm, type EditDishSaveError } from './editDishForm';
+import {
+  renderEditDishForm,
+  type EditDishDraft,
+  type EditDishSaveError,
+} from './editDishForm';
 
 function submitForm(container: HTMLElement): void {
   const form = container.querySelector('form');
@@ -70,7 +74,7 @@ describe('renderEditDishForm', () => {
 
   it('calls onSave with edited values and keeps error hidden when save succeeds', () => {
     const container = document.createElement('div');
-    const onSave = vi.fn<(name: string, ingredientsText: string) => string | null>(() => null);
+    const onSave = vi.fn<(draft: EditDishDraft) => string | null>(() => null);
     const onCancel = vi.fn();
 
     renderEditDishForm(container, sampleDish, onSave, onCancel);
@@ -83,7 +87,11 @@ describe('renderEditDishForm', () => {
     submitForm(container);
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith('Omlet', 'jajka, mleko, ser');
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'Omlet',
+      ingredientsText: 'jajka, mleko, ser',
+      servingsText: '',
+    });
     expect(onCancel).not.toHaveBeenCalled();
 
     const error = container.querySelector<HTMLElement>('.form-error');
@@ -94,7 +102,7 @@ describe('renderEditDishForm', () => {
   it('displays error returned by onSave via textContent and clears it on next valid submit', () => {
     const container = document.createElement('div');
     const onSave = vi
-      .fn<(name: string, ingredientsText: string) => string | null>()
+      .fn<(draft: EditDishDraft) => string | null>()
       .mockReturnValueOnce('Podaj nazwę dania.')
       .mockReturnValueOnce(null);
 
@@ -138,7 +146,7 @@ describe('renderEditDishForm', () => {
 
   it('calls onCancel without calling onSave when Cancel button is clicked', () => {
     const container = document.createElement('div');
-    const onSave = vi.fn<(name: string, ingredientsText: string) => string | null>(() => null);
+    const onSave = vi.fn<(draft: EditDishDraft) => string | null>(() => null);
     const onCancel = vi.fn();
 
     renderEditDishForm(container, sampleDish, onSave, onCancel);
@@ -153,7 +161,11 @@ describe('renderEditDishForm', () => {
   it('fills inputs with draft values instead of dish data when draft option is provided', () => {
     const container = document.createElement('div');
     renderEditDishForm(container, sampleDish, () => null, vi.fn(), {
-      draft: { name: 'Szakszuka', ingredientsText: 'jajka, pomidory' },
+      draft: {
+        name: 'Szakszuka',
+        ingredientsText: 'jajka, pomidory',
+        servingsText: '3',
+      },
     });
 
     const nameInput = container.querySelector<HTMLInputElement>('input');
@@ -166,7 +178,7 @@ describe('renderEditDishForm', () => {
   it('respects empty strings in draft instead of falling back to dish data', () => {
     const container = document.createElement('div');
     renderEditDishForm(container, sampleDish, () => null, vi.fn(), {
-      draft: { name: '', ingredientsText: '' },
+      draft: { name: '', ingredientsText: '', servingsText: '' },
     });
 
     const nameInput = container.querySelector<HTMLInputElement>('input');
@@ -191,19 +203,27 @@ describe('renderEditDishForm', () => {
     nameInput!.dispatchEvent(new Event('input', { bubbles: true }));
 
     expect(onDraftChange).toHaveBeenCalledTimes(1);
-    expect(onDraftChange).toHaveBeenLastCalledWith('Omlet', 'jajka, masło, szczypiorek');
+    expect(onDraftChange).toHaveBeenLastCalledWith({
+      name: 'Omlet',
+      ingredientsText: 'jajka, masło, szczypiorek',
+      servingsText: '',
+    });
 
     ingredientsInput!.value = 'jajka, ser';
     ingredientsInput!.dispatchEvent(new Event('input', { bubbles: true }));
 
     expect(onDraftChange).toHaveBeenCalledTimes(2);
-    expect(onDraftChange).toHaveBeenLastCalledWith('Omlet', 'jajka, ser');
+    expect(onDraftChange).toHaveBeenLastCalledWith({
+      name: 'Omlet',
+      ingredientsText: 'jajka, ser',
+      servingsText: '',
+    });
   });
 
   it('displays save error without setting aria-invalid and preserves typed values', () => {
     const container = document.createElement('div');
     const onSave = vi.fn<
-      (name: string, ingredientsText: string) => EditDishSaveError | null
+      (draft: EditDishDraft) => EditDishSaveError | null
     >(() => ({
       kind: 'save',
       message: 'Nie udało się zapisać danych w przeglądarce.',
@@ -231,7 +251,7 @@ describe('renderEditDishForm', () => {
   it('sets aria-invalid for name error and removes it on subsequent save error', () => {
     const container = document.createElement('div');
     const onSave = vi
-      .fn<(name: string, ingredientsText: string) => EditDishSaveError | null>()
+      .fn<(draft: EditDishDraft) => EditDishSaveError | null>()
       .mockReturnValueOnce({ kind: 'name', message: 'Podaj nazwę dania.' })
       .mockReturnValueOnce({
         kind: 'save',
@@ -281,5 +301,74 @@ describe('renderEditDishForm', () => {
     expect(
       container.querySelector<HTMLInputElement>('input')?.hasAttribute('aria-invalid'),
     ).toBe(false);
+  });
+
+  it('fills servings from the dish or draft and includes them in every change', () => {
+    const container = document.createElement('div');
+    const onDraftChange = vi.fn();
+    const dish: Dish = { ...sampleDish, servings: 4 };
+    const servings = () =>
+      container.querySelector<HTMLInputElement>('#edit-dish-servings-input');
+
+    renderEditDishForm(container, dish, () => null, vi.fn(), { onDraftChange });
+    expect(servings()?.value).toBe('4');
+
+    servings()!.value = '';
+    servings()!.dispatchEvent(new Event('input', { bubbles: true }));
+    const draft: EditDishDraft = {
+      name: 'Jajecznica',
+      ingredientsText: 'jajka, masło, szczypiorek',
+      servingsText: '',
+    };
+    expect(onDraftChange).toHaveBeenLastCalledWith(draft);
+
+    renderEditDishForm(container, dish, () => null, vi.fn(), { draft });
+    expect(servings()?.value).toBe('');
+  });
+
+  it('shows a servings error at its field and keeps the typed text', () => {
+    const container = document.createElement('div');
+    const onSave = vi
+      .fn<(draft: EditDishDraft) => EditDishSaveError | null>()
+      .mockReturnValueOnce({ kind: 'servings', message: 'Zła liczba.' })
+      .mockReturnValueOnce(null);
+    renderEditDishForm(container, sampleDish, onSave, vi.fn());
+
+    const input = container.querySelector<HTMLInputElement>(
+      '#edit-dish-servings-input',
+    );
+    const error = container.querySelector<HTMLElement>(
+      '#edit-dish-servings-error',
+    );
+    input!.value = 'abc';
+    submitForm(container);
+
+    expect(error?.textContent).toBe('Zła liczba.');
+    expect(input?.getAttribute('aria-invalid')).toBe('true');
+    expect(input?.value).toBe('abc');
+    expect(container.querySelector<HTMLElement>('.form-error')?.hidden).toBe(true);
+
+    submitForm(container);
+    expect(error?.hidden).toBe(true);
+    expect(input?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('adds a product to ingredients and reports the draft', () => {
+    const container = document.createElement('div');
+    const onDraftChange = vi.fn();
+    renderEditDishForm(container, sampleDish, () => null, vi.fn(), {
+      onDraftChange,
+      products: [{ name: 'Makaron Lidl', ingredient: 'makaron' }],
+    });
+
+    container.querySelector<HTMLInputElement>('#edit-dish-product-input')!.value =
+      'makaron lidl';
+    container.querySelector<HTMLButtonElement>('.dish-product-add')?.click();
+
+    expect(onDraftChange).toHaveBeenLastCalledWith({
+      name: 'Jajecznica',
+      ingredientsText: 'jajka, masło, szczypiorek, makaron',
+      servingsText: '',
+    });
   });
 });

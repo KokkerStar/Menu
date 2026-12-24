@@ -2,7 +2,14 @@ export type Dish = {
   id: string;
   name: string;
   ingredients: string[];
+  /** Na ile porcji jest przepis. Brak oznacza „nie podano”. */
+  servings?: number;
 };
+
+export type DishInputError = { error: string; field?: 'servings' };
+
+const MAX_SERVINGS = 50;
+const SERVINGS_ERROR = `Podaj całą liczbę porcji od 1 do ${MAX_SERVINGS} albo zostaw puste.`;
 
 export function isDish(value: unknown): value is Dish {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -57,21 +64,57 @@ export function parseIngredients(text: string): string[] {
   return result;
 }
 
+/** Dopisuje składnik na końcu, bez pustych pozycji i bez zmiany reszty tekstu. */
+export function appendIngredient(text: string, ingredient: string): string {
+  const current = text.replace(/[ \t]+$/, '');
+  if (current.trim().length === 0) {
+    return ingredient;
+  }
+  if (/[\r\n]$/.test(current)) {
+    return current + ingredient;
+  }
+  return `${current}${current.endsWith(',') ? ' ' : ', '}${ingredient}`;
+}
+
+/** Zwraca poprawną liczbę porcji albo undefined. */
+export function readServings(value: unknown): number | undefined {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_SERVINGS
+    ? value
+    : undefined;
+}
+
 export function createDish(
   name: string,
   ingredientsText: string,
   id: string,
-): Dish | { error: string } {
+  servingsText = '',
+): Dish | DishInputError {
   const trimmedName = name.trim();
   if (trimmedName.length === 0) {
     return { error: 'Podaj nazwę dania.' };
   }
 
-  return {
+  const dish: Dish = {
     id,
     name: trimmedName,
     ingredients: parseIngredients(ingredientsText),
   };
+
+  const trimmedServings = servingsText.trim();
+  if (trimmedServings.length > 0) {
+    const servings = /^\d+$/.test(trimmedServings)
+      ? readServings(Number(trimmedServings))
+      : undefined;
+    if (servings === undefined) {
+      return { error: SERVINGS_ERROR, field: 'servings' };
+    }
+    dish.servings = servings;
+  }
+
+  return dish;
 }
 
 export function updateDish(
@@ -79,8 +122,9 @@ export function updateDish(
   id: string,
   name: string,
   ingredientsText: string,
-): Dish[] | { error: string } {
-  const updated = createDish(name, ingredientsText, id);
+  servingsText = '',
+): Dish[] | DishInputError {
+  const updated = createDish(name, ingredientsText, id, servingsText);
   if ('error' in updated) {
     return updated;
   }
