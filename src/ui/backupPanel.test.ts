@@ -1,6 +1,18 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createBackup } from '../domain/backup';
+import type { Dish } from '../domain/dish';
+import type { WeekPlan } from '../domain/weekPlan';
+import { loadDishes, saveDishes } from '../storage/dishStorage';
+import { savePantry } from '../storage/pantryStorage';
+import { loadShopping, saveShopping } from '../storage/shoppingStorage';
+import {
+  loadWeekPlan,
+  saveWeekPlan,
+  WEEK_PLAN_STORAGE_KEY,
+} from '../storage/weekPlanStorage';
 import { renderBackupPanel } from './backupPanel';
+import { installDialogPolyfill } from './testing/dialogPolyfill';
 
 function createMockFile(content: string | Error, name = 'menu-kopia-2026-12-18.json'): File {
   const file = new File(
@@ -52,7 +64,7 @@ describe('renderBackupPanel', () => {
     expect(container.querySelector('h2')).toBeNull();
     expect(heading?.textContent).toBe('Kopia zapasowa');
     expect(description?.textContent).toBe(
-      'Kopia obejmuje dania, „Mam w domu” i listę zakupów.',
+      'Kopia obejmuje dania, „Mam w domu”, listę zakupów i plan tygodnia.',
     );
     expect(heading?.nextElementSibling).toBe(description);
     expect(buttons.map((button) => button.textContent)).toEqual([
@@ -192,5 +204,197 @@ describe('renderBackupPanel', () => {
     panel.clearStatus();
     expect(status.hidden).toBe(true);
     expect(status.textContent).toBe('');
+  });
+});
+
+describe('backup import and export in main.ts', () => {
+  const pasta: Dish = {
+    id: 'pasta',
+    name: 'Spaghetti',
+    ingredients: ['makaron 500 g'],
+  };
+  const soup: Dish = { id: 'soup', name: 'Zupa', ingredients: ['bulion 1 l'] };
+  const emptyShopping = { dishIds: [], bought: [], custom: [] };
+  let restorePolyfill: (() => void) | null = null;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    restorePolyfill?.();
+    restorePolyfill = null;
+    document.body.replaceChildren();
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  async function bootApp(): Promise<void> {
+    vi.resetModules();
+    restorePolyfill = installDialogPolyfill();
+    const app = document.createElement('div');
+    app.id = 'app';
+    document.body.replaceChildren(app);
+    await import('../main');
+  }
+
+  async function importText(text: string): Promise<string> {
+    selectFile(
+      document.querySelector<HTMLInputElement>('.backup-file-input')!,
+      createMockFile(text),
+    );
+    await flushMicrotasks();
+    return document.querySelector('.backup-status')?.textContent ?? '';
+  }
+
+  function backupV3(weekPlan: WeekPlan): string {
+    return createBackup({
+      dishes: [pasta, soup],
+      pantry: ['makaron 300 g'],
+      shopping: { dishIds: [], bought: ['makaron'], custom: ['kawa'] },
+      weekPlan,
+    });
+  }
+
+  function storageSnapshot(): Record<string, string> {
+    return { ...window.localStorage };
+  }
+
+  const shownAmounts = () =>
+    Array.from(document.querySelectorAll('.shopping-list-items > li'), (li) =>
+      [
+        li.querySelector('.shopping-list-ingredient')?.textContent,
+        li.querySelector('.shopping-list-amount')?.textContent ?? '',
+      ].join(' ').trim(),
+    );
+
+  it('restores the week plan and its shopping list from version 3', async () => {
+    saveDishes(window.localStorage, []);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await bootApp();
+
+    const plan: WeekPlan = { 'mon-lunch': 'pasta', 'tue-lunch': 'pasta' };
+    expect(await importText(backupV3(plan))).toBe(
+      'Wczytano dania: 2, w domu: 1, lista zakupów i plan tygodnia.',
+    );
+
+    expect(confirm.mock.calls[0][0]).toContain('plan tygodnia');
+    expect(confirm.mock.calls[0][0]).toContain('pola planu: 2');
+    expect(loadWeekPlan(window.localStorage)).toEqual(plan);
+    expect(loadShopping(window.localStorage).bought).toEqual(['makaron']);
+    expect(shownAmounts()).toEqual(['makaron 700 g', 'kawa']);
+    expect(document.querySelectorAll('.week-plan-slot--filled')).toHaveLength(2);
+  });
+
+  it('replaces the current plan with an empty one from version 3', async () => {
+    saveDishes(window.localStorage, [pasta]);
+    saveWeekPlan(window.localStorage, { 'fri-dinner': 'pasta' });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await bootApp();
+
+    await importText(backupV3({}));
+    expect(loadWeekPlan(window.localStorage)).toEqual({});
+  });
+
+  it('keeps the plan for versions 1 and 2, dropping only missing dishes', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const files = [
+      { app: 'menu', version: 1, dishes: [pasta] },
+      {
+        app: 'menu',
+        version: 2,
+        dishes: [pasta],
+        pantry: [],
+        shopping: emptyShopping,
+      },
+    ];
+
+    for (const file of files) {
+      saveDishes(window.localStorage, [pasta, soup]);
+      saveWeekPlan(window.localStorage, {
+        'mon-lunch': 'pasta',
+        'tue-lunch': 'soup',
+      });
+      await bootApp();
+
+      expect(await importText(JSON.stringify(file))).toMatch(
+        /Starsza kopia .*planu tygodnia\.$/,
+      );
+      expect(loadWeekPlan(window.localStorage)).toEqual({ 'mon-lunch': 'pasta' });
+      restorePolyfill?.();
+    }
+  });
+
+  it('changes nothing on an invalid file, cancel, or save failure', async () => {
+    saveDishes(window.localStorage, [soup]);
+    savePantry(window.localStorage, ['sól']);
+    saveShopping(window.localStorage, { ...emptyShopping, custom: ['chleb'] });
+    saveWeekPlan(window.localStorage, { 'fri-dinner': 'soup' });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await bootApp();
+    const before = storageSnapshot();
+    const shownBefore = shownAmounts();
+    const file = backupV3({ 'mon-lunch': 'pasta' });
+
+    expect(await importText(file.replace('mon-lunch', 'mon-brunch'))).toBe(
+      'To nie jest poprawny plik kopii Menu.',
+    );
+    expect(confirm).not.toHaveBeenCalled();
+
+    expect(await importText(file)).toBe('');
+    expect(confirm).toHaveBeenCalledTimes(1);
+
+    confirm.mockReturnValue(true);
+    const originalSetItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === WEEK_PLAN_STORAGE_KEY) {
+        throw new Error('QuotaExceededError');
+      }
+      originalSetItem.call(this, key, value);
+    });
+    expect(await importText(file)).toBe(
+      'Nie udało się zapisać danych w przeglądarce.',
+    );
+
+    expect(storageSnapshot()).toEqual(before);
+    expect(loadDishes(window.localStorage)).toEqual([soup]);
+    expect(shownAmounts()).toEqual(shownBefore);
+  });
+
+  it('exports the current week plan', async () => {
+    saveDishes(window.localStorage, [pasta]);
+    saveWeekPlan(window.localStorage, { 'sat-lunch': 'pasta' });
+    const blobs: Blob[] = [];
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = (blob) => {
+      blobs.push(blob as Blob);
+      return 'blob:kopia';
+    };
+    URL.revokeObjectURL = () => undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    try {
+      await bootApp();
+      document.querySelector<HTMLButtonElement>('.backup-export')?.click();
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
+
+    expect(blobs).toHaveLength(1);
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blobs[0]);
+    });
+    expect(JSON.parse(text)).toMatchObject({
+      version: 3,
+      weekPlan: { slots: { 'sat-lunch': 'pasta' } },
+    });
   });
 });

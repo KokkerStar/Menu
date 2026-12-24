@@ -1,8 +1,10 @@
 import { type Dish, isDish } from './dish';
+import { ALL_SLOT_KEYS, type SlotKey, type WeekPlan } from './weekPlan';
 
 const BACKUP_APP = 'menu';
 const BACKUP_VERSION_1 = 1;
 const BACKUP_VERSION_2 = 2;
+const BACKUP_VERSION_3 = 3;
 const INVALID_BACKUP_ERROR = 'To nie jest poprawny plik kopii Menu.';
 
 export type BackupShopping = {
@@ -15,19 +17,22 @@ export type BackupData = {
   dishes: Dish[];
   pantry: string[];
   shopping: BackupShopping;
+  weekPlan: WeekPlan;
 };
 
 export type ParsedBackup =
   | { version: 1; dishes: Dish[] }
-  | ({ version: 2 } & BackupData)
+  | ({ version: 2 } & Omit<BackupData, 'weekPlan'>)
+  | ({ version: 3 } & BackupData)
   | { error: string };
 
-type BackupPayloadV2 = {
+type BackupPayloadV3 = {
   app: typeof BACKUP_APP;
-  version: typeof BACKUP_VERSION_2;
+  version: typeof BACKUP_VERSION_3;
   dishes: Dish[];
   pantry: string[];
   shopping: BackupShopping;
+  weekPlan: { slots: WeekPlan };
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -57,10 +62,45 @@ function cleanStringList(items: string[]): string[] {
   return result;
 }
 
+function isSlotKey(value: string): value is SlotKey {
+  return (ALL_SLOT_KEYS as readonly string[]).includes(value);
+}
+
+function copyFilledSlots(plan: WeekPlan): WeekPlan {
+  const slots: WeekPlan = {};
+  for (const key of ALL_SLOT_KEYS) {
+    const dishId = plan[key];
+    if (dishId !== undefined && dishId.length > 0) {
+      slots[key] = dishId;
+    }
+  }
+  return slots;
+}
+
+function parseWeekPlan(
+  value: unknown,
+  dishIds: ReadonlySet<string>,
+): WeekPlan | null {
+  if (!isRecord(value) || !isRecord(value.slots)) {
+    return null;
+  }
+
+  const plan: WeekPlan = {};
+  for (const [key, dishId] of Object.entries(value.slots)) {
+    if (!isSlotKey(key) || typeof dishId !== 'string') {
+      return null;
+    }
+    if (dishIds.has(dishId)) {
+      plan[key] = dishId;
+    }
+  }
+  return copyFilledSlots(plan);
+}
+
 export function createBackup(data: BackupData): string {
-  const payload: BackupPayloadV2 = {
+  const payload: BackupPayloadV3 = {
     app: BACKUP_APP,
-    version: BACKUP_VERSION_2,
+    version: BACKUP_VERSION_3,
     dishes: data.dishes.map((dish) => ({
       id: dish.id,
       name: dish.name,
@@ -72,6 +112,7 @@ export function createBackup(data: BackupData): string {
       bought: cleanStringList(data.shopping.bought),
       custom: cleanStringList(data.shopping.custom),
     },
+    weekPlan: { slots: copyFilledSlots(data.weekPlan) },
   };
 
   return JSON.stringify(payload, null, 2);
@@ -92,7 +133,9 @@ export function parseBackup(text: string): ParsedBackup {
   const version = parsed.version;
   if (
     parsed.app !== BACKUP_APP ||
-    (version !== BACKUP_VERSION_1 && version !== BACKUP_VERSION_2) ||
+    (version !== BACKUP_VERSION_1 &&
+      version !== BACKUP_VERSION_2 &&
+      version !== BACKUP_VERSION_3) ||
     !Array.isArray(parsed.dishes)
   ) {
     return { error: INVALID_BACKUP_ERROR };
@@ -131,8 +174,7 @@ export function parseBackup(text: string): ParsedBackup {
     return { error: INVALID_BACKUP_ERROR };
   }
 
-  return {
-    version: 2,
+  const contents = {
     dishes,
     pantry: cleanStringList(parsed.pantry),
     shopping: {
@@ -141,6 +183,17 @@ export function parseBackup(text: string): ParsedBackup {
       custom: cleanStringList(shopping.custom),
     },
   };
+
+  if (version === BACKUP_VERSION_2) {
+    return { version: 2, ...contents };
+  }
+
+  const weekPlan = parseWeekPlan(parsed.weekPlan, seenIds);
+  if (weekPlan === null) {
+    return { error: INVALID_BACKUP_ERROR };
+  }
+
+  return { version: 3, ...contents, weekPlan };
 }
 
 export function backupFileName(date: Date): string {
