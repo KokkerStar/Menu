@@ -28,6 +28,7 @@ import {
 } from './domain/shoppingList';
 import { normalizeTheme, type ThemeSettings } from './domain/theme';
 import {
+  areWeekPlansEqual,
   clearSlot,
   countDishSlots,
   countPlannedSlots,
@@ -37,6 +38,7 @@ import {
   formatSlotTitle,
   hasPlannedDishes,
   keepExistingDishes,
+  moveOrSwapSlot,
   setSlotDish,
   type SlotKey,
   type WeekPlan,
@@ -500,6 +502,46 @@ if (app) {
             updateMenu();
           }
           focusWeekPlanSlot();
+        },
+        onDropDish: (slot, dishId) => {
+          if (!dishes.some((dish) => dish.id === dishId)) {
+            return;
+          }
+          const nextWeekPlan = setSlotDish(weekPlan, slot, dishId);
+          if (areWeekPlansEqual(weekPlan, nextWeekPlan)) {
+            return;
+          }
+          const nextSplit = commitWeekPlanChange(nextWeekPlan);
+          if (nextSplit === null) {
+            weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
+            updateWeekPlan();
+            return;
+          }
+          updateWeekPlan();
+          updateShoppingList(nextSplit);
+          if (cookingDishId !== null) {
+            updateMenu();
+          }
+        },
+        onMoveOrSwapSlot: (fromSlot, toSlot) => {
+          if (fromSlot === toSlot) {
+            return;
+          }
+          const nextWeekPlan = moveOrSwapSlot(weekPlan, fromSlot, toSlot);
+          if (areWeekPlansEqual(weekPlan, nextWeekPlan)) {
+            return;
+          }
+          const nextSplit = commitWeekPlanChange(nextWeekPlan);
+          if (nextSplit === null) {
+            weekPlanError = SAVE_WEEK_PLAN_ERROR_MESSAGE;
+            updateWeekPlan();
+            return;
+          }
+          updateWeekPlan();
+          updateShoppingList(nextSplit);
+          if (cookingDishId !== null) {
+            updateMenu();
+          }
         },
       },
       { errorMessage: weekPlanError },

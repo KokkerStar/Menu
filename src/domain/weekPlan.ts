@@ -107,6 +107,71 @@ export function clearSlot(plan: WeekPlan, slot: SlotKey): WeekPlan {
   return next;
 }
 
+export function moveOrSwapSlot(
+  plan: WeekPlan,
+  fromSlot: SlotKey,
+  toSlot: SlotKey,
+): WeekPlan {
+  const fromValue = Object.prototype.hasOwnProperty.call(plan, fromSlot)
+    ? plan[fromSlot]
+    : undefined;
+  const fromDish =
+    typeof fromValue === 'string' && fromValue.length > 0
+      ? fromValue
+      : undefined;
+
+  const toValue = Object.prototype.hasOwnProperty.call(plan, toSlot)
+    ? plan[toSlot]
+    : undefined;
+  const toDish =
+    typeof toValue === 'string' && toValue.length > 0 ? toValue : undefined;
+
+  const shouldMove = fromSlot !== toSlot && fromDish !== undefined;
+  const next: WeekPlan = {};
+
+  for (const key of ALL_SLOT_KEYS) {
+    if (shouldMove) {
+      if (key === toSlot) {
+        next[key] = fromDish;
+        continue;
+      }
+      if (key === fromSlot) {
+        if (toDish !== undefined) {
+          next[key] = toDish;
+        }
+        continue;
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(plan, key)) {
+      const value = plan[key];
+      if (typeof value === 'string' && value.length > 0) {
+        next[key] = value;
+      }
+    }
+  }
+
+  return next;
+}
+
+export function areWeekPlansEqual(a: WeekPlan, b: WeekPlan): boolean {
+  for (const key of ALL_SLOT_KEYS) {
+    const aValue = Object.prototype.hasOwnProperty.call(a, key)
+      ? a[key]
+      : undefined;
+    const bValue = Object.prototype.hasOwnProperty.call(b, key)
+      ? b[key]
+      : undefined;
+    const normA =
+      typeof aValue === 'string' && aValue.length > 0 ? aValue : undefined;
+    const normB =
+      typeof bValue === 'string' && bValue.length > 0 ? bValue : undefined;
+    if (normA !== normB) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function keepExistingDishes(
   plan: WeekPlan,
   dishes: readonly Dish[],
