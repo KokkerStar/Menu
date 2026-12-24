@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendIngredient,
   createDish,
   formatIngredients,
   ingredientsToText,
@@ -255,5 +256,52 @@ describe('isDish', () => {
     expect(isDish({ id: '1', name: 'Bez składników' })).toBe(false);
     expect(isDish({ id: '1', name: 'Złe składniki', ingredients: 'sól' })).toBe(false);
     expect(isDish({ id: '1', name: 'Zły składnik', ingredients: ['sól', 42] })).toBe(false);
+  });
+});
+
+describe('servings', () => {
+  it.each(['1', ' 4 ', '50'])('accepts "%s"', (text) => {
+    expect(createDish('Zupa', '', '1', text)).toEqual({
+      id: '1',
+      name: 'Zupa',
+      ingredients: [],
+      servings: Number(text),
+    });
+  });
+
+  it.each(['0', '2,5', '2.5', '51', '-1', 'abc'])('rejects "%s"', (text) => {
+    expect(createDish('Zupa', '', '1', text)).toEqual({
+      error: 'Podaj całą liczbę porcji od 1 do 50 albo zostaw puste.',
+      field: 'servings',
+    });
+  });
+
+  it('are set and removed when a dish is updated', () => {
+    const dishes: Dish[] = [{ id: '1', name: 'Zupa', ingredients: [] }];
+    const withServings = updateDish(dishes, '1', 'Zupa', '', '4') as Dish[];
+
+    expect(withServings[0].servings).toBe(4);
+    const cleared = updateDish(withServings, '1', 'Zupa', '', ' ') as Dish[];
+    expect('servings' in cleared[0]).toBe(false);
+  });
+});
+
+describe('appendIngredient', () => {
+  it.each([
+    ['', 'makaron'],
+    [' \n ', 'makaron'],
+    ['jajka 3', 'jajka 3, makaron'],
+    ['jajka 3  ', 'jajka 3, makaron'],
+    ['jajka 3,', 'jajka 3, makaron'],
+    ['jajka 3, ', 'jajka 3, makaron'],
+    ['mleko 0,5 l\n', 'mleko 0,5 l\nmakaron'],
+  ])('appends to %j without an empty item', (text, expected) => {
+    const result = appendIngredient(text, 'makaron');
+
+    expect(result).toBe(expected);
+    expect(parseIngredients(result)).toEqual([
+      ...parseIngredients(text),
+      'makaron',
+    ]);
   });
 });

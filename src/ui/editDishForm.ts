@@ -1,26 +1,33 @@
 import { ingredientsToText, type Dish } from '../domain/dish';
+import {
+  createProductPicker,
+  createServingsField,
+  type ProductSuggestion,
+} from './addDishForm';
 
 export type EditDishDraft = {
   name: string;
   ingredientsText: string;
+  servingsText: string;
 };
 
 export type EditDishSaveError =
   | string
   | {
-      kind: 'name' | 'save';
+      kind: 'name' | 'servings' | 'save';
       message: string;
     };
 
 export type EditDishFormOptions = {
   draft?: EditDishDraft;
-  onDraftChange?: (name: string, ingredientsText: string) => void;
+  onDraftChange?: (draft: EditDishDraft) => void;
+  products?: ProductSuggestion[];
 };
 
 export function renderEditDishForm(
   container: HTMLElement,
   dish: Dish,
-  onSave: (name: string, ingredientsText: string) => EditDishSaveError | null,
+  onSave: (draft: EditDishDraft) => EditDishSaveError | null,
   onCancel: () => void,
   options?: EditDishFormOptions,
 ): void {
@@ -71,13 +78,28 @@ export function renderEditDishForm(
 
   ingredientsInput.setAttribute('aria-describedby', ingredientsHint.id);
 
+  const products = options?.products ?? [];
+  const servings = createServingsField(
+    'edit-dish',
+    options?.draft
+      ? options.draft.servingsText
+      : (dish.servings?.toString() ?? ''),
+  );
+
+  const currentDraft = (): EditDishDraft => ({
+    name: nameInput.value,
+    ingredientsText: ingredientsInput.value,
+    servingsText: servings.input.value,
+  });
+
   if (options?.onDraftChange) {
     const onDraftChange = options.onDraftChange;
     const handleDraftChange = () => {
-      onDraftChange(nameInput.value, ingredientsInput.value);
+      onDraftChange(currentDraft());
     };
     nameInput.addEventListener('input', handleDraftChange);
     ingredientsInput.addEventListener('input', handleDraftChange);
+    servings.input.addEventListener('input', handleDraftChange);
   }
 
   ingredientsField.append(ingredientsLabel, ingredientsInput, ingredientsHint);
@@ -99,7 +121,15 @@ export function renderEditDishForm(
   });
 
   actions.append(saveButton, cancelButton);
-  form.append(nameField, ingredientsField, actions);
+  form.append(
+    nameField,
+    ingredientsField,
+    ...(products.length > 0
+      ? [createProductPicker('edit-dish', ingredientsInput, () => products).field]
+      : []),
+    servings.field,
+    actions,
+  );
 
   const errorMessage = document.createElement('p');
   errorMessage.className = 'form-error';
@@ -109,8 +139,17 @@ export function renderEditDishForm(
   form.addEventListener('submit', (event) => {
     event.preventDefault();
 
-    const error = onSave(nameInput.value, ingredientsInput.value);
+    const error = onSave(currentDraft());
+    servings.setError(null);
     if (error !== null) {
+      if (typeof error !== 'string' && error.kind === 'servings') {
+        servings.setError(error.message);
+        errorMessage.textContent = '';
+        errorMessage.hidden = true;
+        nameInput.removeAttribute('aria-invalid');
+        servings.input.focus();
+        return;
+      }
       const message = typeof error === 'string' ? error : error.message;
       const isNameError = typeof error === 'string' || error.kind === 'name';
       errorMessage.textContent = message;

@@ -219,4 +219,29 @@ describe('describeDishNutrition', () => {
         ?.summary,
     ).toBe('Całe danie: 1 kcal');
   });
+
+  it('starts with one serving when servings are given', () => {
+    const dish = { ...makeDish('makaron 200 g', 'jajka 2'), servings: 4 };
+
+    expect(describeDishNutrition(dish, products)).toEqual({
+      summary:
+        'Porcja: 217 kcal (całe danie: 868 kcal, porcje: 4) · białko 9,8 g · tłuszcz 3,8 g · węglowodany 35,3 g',
+      missing: null,
+    });
+  });
+
+  it('divides the exact total and keeps an incomplete sum marked', () => {
+    const thousand = makeProduct('x', { kcal: 100 });
+    const dish = { ...makeDish('x 1 kg'), servings: 3 };
+
+    expect(describeDishNutrition(dish, [thousand])?.summary).toBe(
+      'Porcja: 333 kcal (całe danie: 1000 kcal, porcje: 3)',
+    );
+    dish.ingredients.push('masło');
+    expect(describeDishNutrition(dish, [thousand])).toEqual({
+      summary:
+        'Porcja: co najmniej 333 kcal (całe danie: co najmniej 1000 kcal, porcje: 3)',
+      missing: 'Brak danych kcal: masło (nie ma w słowniku)',
+    });
+  });
 });
