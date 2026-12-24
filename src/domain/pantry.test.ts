@@ -9,7 +9,7 @@ import {
   pantryItemsForDish,
   removeFromPantry,
 } from './pantry';
-import type { Quantity } from './quantity';
+import { parseIngredient, type Quantity } from './quantity';
 import {
   buildShoppingList,
   splitByPantry,
@@ -135,7 +135,7 @@ describe('moveBoughtToPantry', () => {
     ]);
   });
 
-  it('leaves existing entries without quantity unchanged and appends new items as bare names', () => {
+  it('leaves existing entries without quantity unchanged and appends new items with their quantity', () => {
     const initial = ['jajka 6 szt.', 'sól'];
     const items: ShoppingItem[] = [
       makeShoppingItem({
@@ -165,7 +165,7 @@ describe('moveBoughtToPantry', () => {
 
     const result = moveBoughtToPantry(initial, items);
 
-    expect(result).toEqual(['jajka 6 szt.', 'sól', 'masło', 'mleko']);
+    expect(result).toEqual(['jajka 6 szt.', 'sól', 'masło 200 g', 'mleko']);
     expect(initial).toEqual(['jajka 6 szt.', 'sól']);
   });
 
@@ -211,7 +211,7 @@ describe('moveBoughtToPantry', () => {
       'mleko 3,2%',
       'sól, pieprz',
       'sos słodko, kwaśny',
-      'ser 2',
+      'ser 2 3 szt.',
     ]);
   });
 
@@ -253,6 +253,74 @@ describe('moveBoughtToPantry', () => {
         ],
       ),
     ).toEqual(['mleko 0,667 szklanki', 'makaron 500 g']);
+  });
+
+  it('stores a new item with an amount that reads back as the same name and quantity', () => {
+    const cases: Array<[string, string]> = [
+      ['makaron 500 g', 'makaron 500 g'],
+      ['jajka 6', 'jajka 6 szt.'],
+      ['mleko 1,5 l', 'mleko 1,5 l'],
+      ['mąka typ 450 1 kg', 'mąka typ 450 1 kg'],
+    ];
+
+    for (const [ingredient, expected] of cases) {
+      const items = buildShoppingList([], new Map(), [ingredient]);
+      const result = moveBoughtToPantry([], items);
+      expect(result).toEqual([expected]);
+      expect(parseIngredient(result[0])).toEqual({
+        name: items[0].label,
+        quantity: items[0].quantities[0],
+      });
+    }
+  });
+
+  it('stores a new item as a bare name when its amount is unknown, mixed, partial, or too small to show', () => {
+    const items = buildShoppingList([], new Map(), [
+      'sól',
+      'makaron 1 kg',
+      'makaron 2 szt.',
+      'mąka 500 g',
+      'mąka',
+      'szafran 0,0001 g',
+    ]);
+
+    expect(moveBoughtToPantry([], items)).toEqual([
+      'sól',
+      'makaron',
+      'mąka',
+      'szafran',
+    ]);
+  });
+
+  it('lets the next planned dish add only the missing amount after moving bought items home', () => {
+    const dishes: Dish[] = [
+      { id: 'a', name: 'Spaghetti', ingredients: ['makaron 500 g'] },
+      { id: 'b', name: 'Zapiekanka', ingredients: ['makaron 500 g'] },
+    ];
+    const firstList = splitByPantry(
+      buildShoppingList(dishes, new Map([['a', 1]])),
+      [],
+    );
+    const pantry = moveBoughtToPantry([], firstList.toBuy);
+
+    const same = splitByPantry(
+      buildShoppingList(dishes, new Map([['a', 1]])),
+      pantry,
+    );
+    expect(same.toBuy).toEqual([]);
+    expect(same.atHome.map((item) => item.key)).toEqual(['makaron']);
+
+    const more = splitByPantry(
+      buildShoppingList(
+        dishes,
+        new Map([
+          ['a', 1],
+          ['b', 1],
+        ]),
+      ),
+      pantry,
+    );
+    expect(more.toBuy.map((item) => item.amountText)).toEqual(['500 g']);
   });
 
   it('returns a new array without mutating input when nothing is added', () => {
