@@ -5,7 +5,11 @@ import { backupFileName, createBackup, parseBackup } from './domain/backup';
 import { removeDish, updateDish, type Dish } from './domain/dish';
 import { filterDishes } from './domain/filterDishes';
 import { newId } from './domain/newId';
-import { describeDishNutrition, type MissingItem } from './domain/nutrition';
+import {
+  describeDayNutrition,
+  describeDishNutrition,
+  type MissingItem,
+} from './domain/nutrition';
 import {
   addToPantry,
   canCook,
@@ -568,7 +572,10 @@ if (app) {
           }
         },
       },
-      { errorMessage: weekPlanError },
+      {
+        errorMessage: weekPlanError,
+        describeDay: (dayDishes) => describeDayNutrition(dayDishes, products),
+      },
     );
   };
 
@@ -1773,6 +1780,7 @@ if (app) {
             : [];
           products = nextProducts;
           updateMenu();
+          updateWeekPlan();
           productsPanel.update(products);
           closeProductForm();
           if (origin) {
@@ -1850,6 +1858,7 @@ if (app) {
 
       products = nextProducts;
       updateMenu();
+      updateWeekPlan();
       if (productFormTarget === id) {
         closeProductForm();
       }

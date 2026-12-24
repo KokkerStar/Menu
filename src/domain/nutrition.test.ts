@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Dish } from './dish';
-import { calculateDishNutrition, describeDishNutrition } from './nutrition';
+import {
+  calculateDishNutrition,
+  describeDayNutrition,
+  describeDishNutrition,
+} from './nutrition';
 import type { Product } from './product';
 
 function makeProduct(name: string, overrides: Partial<Product> = {}): Product {
@@ -268,5 +272,59 @@ describe('describeDishNutrition', () => {
     expect(describeDishNutrition(dish, [thousand])?.summary).toBe(
       'Porcja: co najmniej 333 kcal (całe danie: co najmniej 1000 kcal, porcje: 3)',
     );
+  });
+});
+
+describe('describeDayNutrition', () => {
+  const flour = makeProduct('mąka');
+  const dish = (
+    name: string,
+    ingredients: string[],
+    servings?: number,
+  ): Dish => ({
+    id: name,
+    name,
+    ingredients,
+    ...(servings === undefined ? {} : { servings }),
+  });
+  const describeDay = (...dishes: Dish[]) =>
+    describeDayNutrition(dishes, [flour]);
+
+  it('adds one serving of every dish and rounds only the sum', () => {
+    const bread = dish('Chleb', ['mąka 100 g'], 3);
+    expect(describeDay(bread, bread, dish('Ciasto', ['mąka 500 g'], 2))).toEqual({
+      summary: 'Razem: 317 kcal',
+      missing: null,
+    });
+  });
+
+  it('leaves out a dish without servings and lists every gap once', () => {
+    const soup = dish('Zupa', ['mąka 500 g']);
+    expect(
+      describeDay(
+        soup,
+        soup,
+        dish('Tosty', ['mąka 200 g', 'ser'], 2),
+        dish('Kanapka', [], 1),
+      ),
+    ).toEqual({
+      summary: 'Razem: co najmniej 100 kcal',
+      missing:
+        'Brak danych kcal: Zupa (podaj liczbę porcji), Tosty (uzupełnij kalorie), Kanapka (dodaj składniki)',
+    });
+  });
+
+  it('gives only the gaps when nothing was counted', () => {
+    expect(describeDay(dish('Tosty', ['ser'], 2))).toEqual({
+      summary: null,
+      missing: 'Brak danych kcal: Tosty (uzupełnij kalorie)',
+    });
+  });
+
+  it('gives nothing for an empty day or an empty dictionary', () => {
+    expect(describeDay()).toBeNull();
+    expect(
+      describeDayNutrition([dish('Chleb', ['mąka 100 g'], 1)], []),
+    ).toBeNull();
   });
 });

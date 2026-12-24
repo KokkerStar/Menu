@@ -1,5 +1,6 @@
 import { formatIngredients, type Dish } from '../domain/dish';
 import { filterDishes } from '../domain/filterDishes';
+import type { DayNutritionText } from '../domain/nutrition';
 import {
   DAYS,
   makeSlotKey,
@@ -31,6 +32,8 @@ export type WeekPlanHandlers = {
 
 export type WeekPlanViewOptions = {
   errorMessage?: string | null;
+  /** Kalorie dnia na podstawie dań ze wszystkich posiłków. */
+  describeDay?: (dishes: Dish[]) => DayNutritionText | null;
 };
 
 export function renderWeekPlan(
@@ -156,6 +159,7 @@ export function renderWeekPlan(
     heading.className = 'week-plan-day-heading';
     heading.textContent = day.label;
     daySection.append(heading);
+    const dayDishes: Dish[] = [];
 
     for (const meal of MEALS) {
       const slot = makeSlotKey(day.id, meal.id);
@@ -165,6 +169,7 @@ export function renderWeekPlan(
       const dish = typeof dishId === 'string' ? dishById.get(dishId) : undefined;
       if (dish) {
         hasAnyDish = true;
+        dayDishes.push(dish);
       }
 
       const slotBox = document.createElement('div');
@@ -294,6 +299,24 @@ export function renderWeekPlan(
       }
 
       daySection.append(slotBox);
+    }
+
+    const nutrition = options?.describeDay?.(dayDishes) ?? null;
+    if (nutrition !== null) {
+      const nutritionBox = document.createElement('div');
+      nutritionBox.className = 'week-plan-day-nutrition';
+      for (const [className, text] of [
+        ['week-plan-day-kcal', nutrition.summary],
+        ['week-plan-day-missing', nutrition.missing],
+      ] as const) {
+        if (text !== null) {
+          const line = document.createElement('p');
+          line.className = className;
+          line.textContent = text;
+          nutritionBox.append(line);
+        }
+      }
+      daySection.append(nutritionBox);
     }
 
     grid.append(daySection);

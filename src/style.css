@@ -1983,6 +1983,23 @@ h1 {
   overflow-wrap: break-word;
 }
 
+.week-plan-day-kcal,
+.week-plan-day-missing {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.week-plan-day-kcal {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.week-plan-day-missing {
+  color: var(--text-muted);
+}
+
 .week-plan-slot {
   display: flex;
   align-items: stretch;
@@ -2198,14 +2215,14 @@ h1 {
   .week-plan-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-template-rows: auto repeat(3, auto);
+    grid-template-rows: auto repeat(3, auto) auto;
     gap: 0.5rem;
   }
 
   .week-plan-day {
     display: grid;
     grid-row: 1 / -1;
-    grid-template-rows: auto repeat(3, 1fr);
+    grid-template-rows: auto repeat(3, 1fr) auto;
     grid-template-rows: subgrid;
     gap: 0.5rem;
     min-width: 0;
@@ -2418,5 +2435,10 @@ h1 {
 
   .week-plan-day-heading {
     font-size: clamp(0.75rem, 1.35vw, 0.95rem);
+  }
+
+  .week-plan-day-kcal,
+  .week-plan-day-missing {
+    font-size: 0.8rem;
   }
 }
