@@ -1,7 +1,11 @@
 :root {
   color-scheme: light;
-  --font-serif: Georgia, 'Times New Roman', 'Palatino Linotype', serif;
+  --font-serif: ui-serif, Georgia, 'Times New Roman', 'Palatino Linotype', serif;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --radius-surface: 1.25rem;
+  --radius-control: 0.7rem;
+  /* Łagodne dojście do celu, bez odbicia */
+  --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
   --bg-page: #f5f1e8;
   --bg-card: #fffdf9;
   --border-card: #e3dbcc;
@@ -26,6 +30,8 @@
   --backdrop-dialog: rgba(31, 29, 26, 0.45);
   --bought-opacity: 0.88;
   --at-home-opacity: 0.92;
+  /* Element z fokusem nie chowa się pod przyklejonym nagłówkiem */
+  scroll-padding-top: 5.5rem;
   font-family: var(--font-sans);
   line-height: 1.5;
   color: var(--text-primary);
@@ -74,6 +80,24 @@
   box-sizing: border-box;
 }
 
+button,
+.theme-option {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale 0.3s var(--ease-settle),
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+/* Reakcja od razu po naciśnięciu, a nie dopiero po puszczeniu */
+button:active:not(:disabled),
+.theme-option:active {
+  scale: 0.97;
+  transition-duration: 0.1s;
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -92,7 +116,7 @@ body:has(dialog[open]) {
 .menu-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-card);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-surface);
   box-shadow: 0 8px 24px var(--shadow-card);
   padding: 1.5rem 1.25rem;
 }
@@ -103,9 +127,28 @@ body:has(dialog[open]) {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 0.25rem;
-  padding-bottom: 1.15rem;
-  margin-bottom: 0.5rem;
-  border-bottom: 2px double var(--border-card);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -1.5rem -1.25rem 0;
+  padding: 1rem 1.25rem 0.75rem;
+  background-color: color-mix(in srgb, var(--bg-card) 84%, transparent);
+  border-radius: var(--radius-surface) var(--radius-surface) 0 0;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* Miękka krawędź zamiast linii: treść znika pod nagłówkiem stopniowo */
+.menu-header::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 0.75rem;
+  background: linear-gradient(
+    color-mix(in srgb, var(--bg-card) 84%, transparent),
+    transparent
+  );
+  pointer-events: none;
 }
 
 .header-actions-container {
@@ -133,9 +176,8 @@ body:has(dialog[open]) {
   color: var(--text-secondary);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .header-action-button:hover {
@@ -185,13 +227,21 @@ body:has(dialog[open]) {
   display: none;
 }
 
+/* Na bardzo wąskim ekranie lub przy dużym tekście nagłówek ma dwa wiersze,
+   więc przewija się razem ze stroną, zamiast zasłaniać dania */
+@media (max-width: 22.4rem) {
+  .menu-header {
+    position: relative;
+  }
+}
+
 h1 {
   margin: 0;
   font-family: var(--font-serif);
   font-size: 1.75rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .form-status.add-dish-status {
@@ -227,7 +277,7 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -291,9 +341,8 @@ h1 {
   color: var(--text-on-accent);
   background-color: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease;
 }
 
 .random-pick-button:hover {
@@ -312,7 +361,18 @@ h1 {
   padding: 0.9rem 1rem;
   background-color: var(--bg-page);
   border: 1px solid var(--border-card);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
+  transform-origin: 50% 0;
+  transition:
+    opacity 0.25s ease,
+    transform 0.35s var(--ease-settle);
+}
+
+@starting-style {
+  .random-pick-result {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.98);
+  }
 }
 
 .random-pick-result[hidden],
@@ -342,7 +402,7 @@ h1 {
   color: var(--text-primary);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
 
@@ -410,7 +470,8 @@ h1 {
   font-family: var(--font-serif);
   font-size: 1.35rem;
   font-weight: 600;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
@@ -431,6 +492,8 @@ h1 {
 }
 
 .dish-action-button {
+  position: relative;
+  min-height: 2rem;
   padding: 0.22rem 0.55rem;
   font-family: var(--font-sans);
   font-size: 0.8rem;
@@ -439,9 +502,15 @@ h1 {
   color: var(--text-muted);
   background-color: transparent;
   border: 1px solid var(--border-card);
-  border-radius: 0.375rem;
+  border-radius: 999px;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+/* Przycisk zostaje mały, ale pole dotyku ma co najmniej 44 px wysokości */
+.dish-action-button::after {
+  content: '';
+  position: absolute;
+  inset: -0.45rem -0.2rem;
 }
 
 .dish-action-button:hover {
@@ -466,7 +535,7 @@ h1 {
   padding: 1rem;
   background-color: var(--bg-page);
   border: 1px solid var(--border-card);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
 }
 
 .dish.dish--editing:last-child {
@@ -492,9 +561,8 @@ h1 {
   padding: 0.6rem 1.15rem;
   font-family: var(--font-sans);
   font-size: 0.95rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .edit-dish-save {
@@ -657,9 +725,8 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .dish-cooked-button:hover {
@@ -684,7 +751,7 @@ h1 {
   padding: 0.9rem 1rem;
   background-color: var(--bg-page);
   border: 1px solid var(--border-card);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
 }
 
 .cooked-panel-heading {
@@ -764,9 +831,8 @@ h1 {
   padding: 0.6rem 1.15rem;
   font-family: var(--font-sans);
   font-size: 0.95rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .cooked-panel-save {
@@ -844,9 +910,8 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .shopping-list-clear:hover {
@@ -930,9 +995,8 @@ h1 {
   color: var(--text-muted);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .shopping-list-remove:hover {
@@ -1028,9 +1092,8 @@ h1 {
   color: var(--text-on-accent);
   background-color: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease;
 }
 
 .shopping-list-move-to-pantry:hover {
@@ -1104,9 +1167,8 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .panel-add-trigger:hover {
@@ -1148,9 +1210,8 @@ h1 {
   color: var(--text-on-accent);
   background-color: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease;
 }
 
 .custom-item-submit:hover {
@@ -1230,9 +1291,8 @@ h1 {
   color: var(--text-muted);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .pantry-remove:hover {
@@ -1274,7 +1334,7 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1315,9 +1375,8 @@ h1 {
   color: var(--text-on-accent);
   background-color: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease;
 }
 
 .add-dish-submit:hover {
@@ -1357,18 +1416,54 @@ h1 {
   background: transparent;
   color: var(--text-primary);
   overflow: visible;
+  opacity: 0;
+  transform: translateY(0.75rem) scale(0.96);
+  /* Przejście, a nie @keyframes: okno zamknięte w połowie ruchu zawraca z miejsca, w którym jest */
+  transition:
+    opacity 0.2s ease,
+    transform 0.35s var(--ease-settle),
+    overlay 0.35s allow-discrete,
+    display 0.35s allow-discrete;
 }
 
+/* Znikające okno nie blokuje kliknięć w stronę pod spodem */
 .app-dialog:not([open]) {
   display: none;
+  pointer-events: none;
 }
 
 .app-dialog[open] {
   display: flex;
+  opacity: 1;
+  transform: none;
 }
 
 .app-dialog::backdrop {
   background-color: var(--backdrop-dialog);
+  opacity: 0;
+  transition:
+    opacity 0.25s ease,
+    overlay 0.35s allow-discrete,
+    display 0.35s allow-discrete;
+}
+
+.app-dialog:not([open])::backdrop {
+  pointer-events: none;
+}
+
+.app-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .app-dialog[open] {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+
+  .app-dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .app-dialog-surface {
@@ -1379,7 +1474,7 @@ h1 {
   max-height: calc(100dvh - 1.5rem);
   background-color: var(--bg-card);
   border: 1px solid var(--border-card);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-surface);
   box-shadow: 0 18px 48px var(--shadow-dialog);
   overflow: hidden;
 }
@@ -1401,7 +1496,8 @@ h1 {
   font-family: var(--font-serif);
   font-size: 1.35rem;
   font-weight: 600;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
   color: var(--text-primary);
   overflow-wrap: break-word;
 }
@@ -1420,9 +1516,8 @@ h1 {
   color: var(--text-muted);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .app-dialog-close:hover {
@@ -1503,10 +1598,9 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .theme-option:hover {
@@ -1597,9 +1691,8 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .backup-button:hover {
@@ -1656,7 +1749,7 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
 
@@ -1815,6 +1908,8 @@ h1 {
 
   .menu-header {
     gap: 0.5rem;
+    margin: -2.5rem -2.75rem 0;
+    padding: 1.75rem 2.75rem 1rem;
   }
 
   .header-actions {
@@ -1919,11 +2014,10 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
   scroll-margin-top: 0.75rem;
   scroll-margin-bottom: 0.75rem;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .week-plan-clear:hover {
@@ -2022,11 +2116,10 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px dashed var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
   scroll-margin-top: 0.75rem;
   scroll-margin-bottom: 0.75rem;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .week-plan-slot--filled .week-plan-slot-button {
@@ -2081,11 +2174,10 @@ h1 {
   color: var(--text-muted);
   background-color: transparent;
   border: 1px solid var(--border-card);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
   scroll-margin-top: 0.75rem;
   scroll-margin-bottom: 0.75rem;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .week-plan-slot-clear:hover {
@@ -2142,9 +2234,8 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .dish-picker-option:hover {
@@ -2316,7 +2407,7 @@ h1 {
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-input);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   cursor: grab;
   user-select: none;
   transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
@@ -2407,7 +2498,7 @@ h1 {
     padding: 0.75rem;
     background-color: var(--bg-page);
     border: 1px solid var(--border-card);
-    border-radius: 0.5rem;
+    border-radius: var(--radius-control);
   }
 
   .week-plan-sidebar-results {
@@ -2440,5 +2531,53 @@ h1 {
   .week-plan-day-kcal,
   .week-plan-day-missing {
     font-size: 0.8rem;
+  }
+}
+
+/* Bez przesuwania i skalowania. Zostaje samo łagodne przenikanie. */
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled),
+  .theme-option:active {
+    scale: none;
+    opacity: 0.75;
+  }
+
+  .app-dialog,
+  .random-pick-result {
+    transform: none;
+    transition-duration: 0.2s;
+  }
+
+  @starting-style {
+    .app-dialog[open],
+    .random-pick-result {
+      transform: none;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .menu-header {
+    background-color: var(--bg-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme] {
+    --border-card: var(--text-muted);
+    --border-divider: var(--text-muted);
+    --border-input: var(--text-secondary);
+    --text-muted: var(--text-secondary);
+  }
+
+  .menu-header {
+    border-bottom: 1px solid var(--border-card);
+  }
+
+  .menu-header::after {
+    display: none;
   }
 }

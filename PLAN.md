@@ -73,6 +73,7 @@ Składniki są **listą napisów**, a nie jednym długim tekstem. To jedyne „p
 | T38 ✅ | Szybkie dodawanie produktów | Kliknięcie brakującego składnika na karcie otwiera formularz słownika. → `docs/tasks/T38-szybkie-dodawanie-produktow.md` |
 | T39 ✅ | Zamykanie propozycji | Kartę „Może dziś” zamyka `×` lub `Escape`, a po usunięciu lub odfiltrowaniu dania znika sama. → `docs/tasks/T39-zamykanie-propozycji.md` |
 | T40 ✅ | Kalorie w planie | Suma kalorii każdego dnia, po jednej porcji z posiłku. → `docs/tasks/T40-kalorie-w-planie.md` |
+| T41 ✅ | Wygląd i ruch | Przyklejony, półprzezroczysty nagłówek, płynne okna, reakcja na dotyk i ustawienia dostępności. → `docs/tasks/T41-wyglad-i-ruch.md` |
 
 MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zakupów z ilościami (T09–T13), „lodówka” (T14–T16), pełna kopia zapasowa (T17), „Ugotowane” (T18), aplikacja na telefon (T19–T20), okna i ustawienia (T21–T23), pasek ikon (T24), przyciski przy nazwie dania (T25), odejmowanie zapasów na liście zakupów i karcie dań (T26–T27), obsługa błędów zapisu na karcie dań (T28), plan tygodnia połączony z listą zakupów (T29–T32), ilość kupionych rzeczy (T33) oraz kalorie dań na podstawie własnego słownika produktów, uzupełnianego też z karty (T34–T38), działają.
 
@@ -81,6 +82,7 @@ MVP jest gotowe i opublikowane: <https://kokkerstar.github.io/Menu/>. Lista zaku
 Zapisuję te pomysły tylko po to, żeby nie zamknąć sobie drogi. **Nie budujemy ich teraz** i nie dodajemy do nich kodu „na zapas”.
 
 - Później ewentualnie: kategorie dań.
+- Na telefonie okna wysuwane od dołu, które można zamknąć pociągnięciem palca.
 - Słownik produktów, etap V2: pobranie produktu po kodzie EAN z Open Food Facts. Tylko na przycisk, z możliwością poprawy przed zapisem, a bez internetu słownik działa dalej. Przed specyfikacją trzeba sprawdzić, ile polskich produktów ma tam dane, oraz warunki licencji ODbL.
 
 Do tych funkcji wystarczy, że składniki są listą napisów i że dane mają wersję.
