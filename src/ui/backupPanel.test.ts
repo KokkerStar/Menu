@@ -2,15 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBackup } from '../domain/backup';
 import type { Dish } from '../domain/dish';
+import type { Product } from '../domain/product';
 import type { WeekPlan } from '../domain/weekPlan';
 import { loadDishes, saveDishes } from '../storage/dishStorage';
 import { savePantry } from '../storage/pantryStorage';
-import { loadShopping, saveShopping } from '../storage/shoppingStorage';
 import {
-  loadWeekPlan,
-  saveWeekPlan,
-  WEEK_PLAN_STORAGE_KEY,
-} from '../storage/weekPlanStorage';
+  loadProducts,
+  PRODUCT_STORAGE_KEY,
+  saveProducts,
+} from '../storage/productStorage';
+import { loadShopping, saveShopping } from '../storage/shoppingStorage';
+import { loadWeekPlan, saveWeekPlan } from '../storage/weekPlanStorage';
 import { renderBackupPanel } from './backupPanel';
 import { installDialogPolyfill } from './testing/dialogPolyfill';
 
@@ -64,7 +66,7 @@ describe('renderBackupPanel', () => {
     expect(container.querySelector('h2')).toBeNull();
     expect(heading?.textContent).toBe('Kopia zapasowa');
     expect(description?.textContent).toBe(
-      'Kopia obejmuje dania, „Mam w domu”, listę zakupów i plan tygodnia.',
+      'Kopia obejmuje dania, „Mam w domu”, listę zakupów, plan tygodnia i słownik produktów.',
     );
     expect(heading?.nextElementSibling).toBe(description);
     expect(buttons.map((button) => button.textContent)).toEqual([
@@ -247,12 +249,43 @@ describe('backup import and export in main.ts', () => {
     return document.querySelector('.backup-status')?.textContent ?? '';
   }
 
+  const eggs: Product = {
+    id: 'eggs',
+    name: 'Jajka',
+    ingredientNames: [],
+    basis: 'g',
+    kcal: 140,
+    unitAmounts: { szt: 60 },
+  };
+  const pastaProduct: Product = {
+    id: 'pasta-lidl',
+    name: 'Makaron Lidl',
+    ingredientNames: ['makaron'],
+    basis: 'g',
+    kcal: 350,
+    unitAmounts: {},
+  };
+
   function backupV3(weekPlan: WeekPlan): string {
+    const { products, ...payload } = JSON.parse(backupV4(weekPlan)) as Record<
+      string,
+      unknown
+    >;
+    expect(products).toBeDefined();
+    return JSON.stringify({ ...payload, version: 3 });
+  }
+
+  function backupV4(
+    weekPlan: WeekPlan,
+    dishes: Dish[] = [pasta, soup],
+    products: Product[] = [pastaProduct],
+  ): string {
     return createBackup({
-      dishes: [pasta, soup],
+      dishes,
       pantry: ['makaron 300 g'],
       shopping: { dishIds: [], bought: ['makaron'], custom: ['kawa'] },
       weekPlan,
+      products,
     });
   }
 
@@ -275,7 +308,7 @@ describe('backup import and export in main.ts', () => {
 
     const plan: WeekPlan = { 'mon-lunch': 'pasta', 'tue-lunch': 'pasta' };
     expect(await importText(backupV3(plan))).toBe(
-      'Wczytano dania: 2, w domu: 1, lista zakupów i plan tygodnia.',
+      'Wczytano dania: 2, w domu: 1, lista zakupów i plan tygodnia. Starsza kopia nie zawiera słownika produktów ani porcji.',
     );
 
     expect(confirm.mock.calls[0][0]).toContain('plan tygodnia');
@@ -325,16 +358,66 @@ describe('backup import and export in main.ts', () => {
     }
   });
 
+  it('restores products, servings and calories from version 4', async () => {
+    saveDishes(window.localStorage, []);
+    saveProducts(window.localStorage, [eggs]);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await bootApp();
+
+    expect(
+      await importText(backupV4({}, [{ ...pasta, servings: 2 }, soup])),
+    ).toBe(
+      'Wczytano dania: 2, w domu: 1, lista zakupów, plan tygodnia i słownik produktów: 1.',
+    );
+
+    expect(confirm.mock.calls[0][0]).toContain('słownik produktów (1)');
+    expect(confirm.mock.calls[0][0]).toContain('produkty: 1');
+    expect(loadProducts(window.localStorage)).toEqual([pastaProduct]);
+    expect(document.querySelector('.products-item-name')?.textContent).toBe(
+      'Makaron Lidl',
+    );
+    expect(document.querySelector('.dish-nutrition')?.textContent).toBe(
+      'Porcja: 875 kcal (całe danie: 1750 kcal, porcje: 2)',
+    );
+  });
+
+  it('keeps the current products for versions 1 to 3 and says so', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const files = [
+      JSON.stringify({ app: 'menu', version: 1, dishes: [pasta] }),
+      JSON.stringify({
+        app: 'menu',
+        version: 2,
+        dishes: [pasta],
+        pantry: [],
+        shopping: emptyShopping,
+      }),
+      backupV3({}),
+    ];
+
+    for (const file of files) {
+      saveProducts(window.localStorage, [eggs]);
+      await bootApp();
+
+      expect(await importText(file)).toMatch(
+        /Starsza kopia .*słownika produktów/,
+      );
+      expect(loadProducts(window.localStorage)).toEqual([eggs]);
+      restorePolyfill?.();
+    }
+  });
+
   it('changes nothing on an invalid file, cancel, or save failure', async () => {
     saveDishes(window.localStorage, [soup]);
     savePantry(window.localStorage, ['sól']);
     saveShopping(window.localStorage, { ...emptyShopping, custom: ['chleb'] });
     saveWeekPlan(window.localStorage, { 'fri-dinner': 'soup' });
+    saveProducts(window.localStorage, [eggs]);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await bootApp();
     const before = storageSnapshot();
     const shownBefore = shownAmounts();
-    const file = backupV3({ 'mon-lunch': 'pasta' });
+    const file = backupV4({ 'mon-lunch': 'pasta' });
 
     expect(await importText(file.replace('mon-lunch', 'mon-brunch'))).toBe(
       'To nie jest poprawny plik kopii Menu.',
@@ -351,7 +434,7 @@ describe('backup import and export in main.ts', () => {
       key: string,
       value: string,
     ) {
-      if (key === WEEK_PLAN_STORAGE_KEY) {
+      if (key === PRODUCT_STORAGE_KEY) {
         throw new Error('QuotaExceededError');
       }
       originalSetItem.call(this, key, value);
@@ -365,8 +448,9 @@ describe('backup import and export in main.ts', () => {
     expect(shownAmounts()).toEqual(shownBefore);
   });
 
-  it('exports the current week plan', async () => {
-    saveDishes(window.localStorage, [pasta]);
+  it('exports the current week plan, products and servings', async () => {
+    saveDishes(window.localStorage, [{ ...pasta, servings: 2 }]);
+    saveProducts(window.localStorage, [eggs]);
     saveWeekPlan(window.localStorage, { 'sat-lunch': 'pasta' });
     const blobs: Blob[] = [];
     const originalCreate = URL.createObjectURL;
@@ -393,8 +477,10 @@ describe('backup import and export in main.ts', () => {
       reader.readAsText(blobs[0]);
     });
     expect(JSON.parse(text)).toMatchObject({
-      version: 3,
+      version: 4,
+      dishes: [{ ...pasta, servings: 2 }],
       weekPlan: { slots: { 'sat-lunch': 'pasta' } },
+      products: [eggs],
     });
   });
 });

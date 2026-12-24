@@ -10,11 +10,15 @@ Po pierwszym otwarciu z internetem Menu działa także bez dostępu do sieci, a 
 
 Ikona kalendarza otwiera plan posiłków od poniedziałku do niedzieli: śniadanie, obiad i kolacja. Danie wybiera się kliknięciem pola, a na komputerze można je też przeciągnąć myszą. Składniki zaplanowanych dań same trafiają na listę zakupów, po odjęciu tego, co jest w „Mam w domu”.
 
+## Kalorie dań
+
+W **Ustawieniach** jest **Słownik produktów**. Zapisuje się w nim produkty z wartościami z etykiety: kalorie na 100 g lub 100 ml, a opcjonalnie białko, tłuszcz, węglowodany i przeliczniki (np. „1 szt. = 60 g”). Karta liczy z nich kalorie dania na podstawie ilości składników, a po podaniu liczby porcji także kalorie jednej porcji. Gdy czegoś brakuje, pokazuje „co najmniej” i wymienia składniki bez danych.
+
 ## Przechowywanie danych
 
 Wszystkie dania są zapisywane wyłącznie lokalnie w przeglądarce (`localStorage`) na danym urządzeniu. Aplikacja nie korzysta z serwera ani logowania, więc dane nie synchronizują się między urządzeniami ani przeglądarkami.
 
-Kopia zapasowa (**Ustawienia** → **„Pobierz kopię”**) obejmuje dania, „Mam w domu”, listę zakupów i plan tygodnia. Starsze pliki kopii nadal można wczytać. Nie zawierają one planu, więc obecny plan zostaje, a znikają z niego tylko dania, których nie ma w pliku.
+Kopia zapasowa (**Ustawienia** → **„Pobierz kopię”**) obejmuje dania, „Mam w domu”, listę zakupów, plan tygodnia, słownik produktów i liczbę porcji. Starsze pliki kopii nadal można wczytać. Nie zawierają one słownika, więc obecny słownik zostaje, ale wczytane dania nie mają liczby porcji. Najstarsze pliki nie zawierają też planu: obecny plan zostaje, a znikają z niego tylko dania, których nie ma w pliku.
 
 ## Menu na telefonie
 

@@ -1,10 +1,12 @@
-import { type Dish, isDish } from './dish';
+import { type Dish, isDish, readServings } from './dish';
+import { readProducts, type Product } from './product';
 import { ALL_SLOT_KEYS, type SlotKey, type WeekPlan } from './weekPlan';
 
 const BACKUP_APP = 'menu';
 const BACKUP_VERSION_1 = 1;
 const BACKUP_VERSION_2 = 2;
 const BACKUP_VERSION_3 = 3;
+const BACKUP_VERSION_4 = 4;
 const INVALID_BACKUP_ERROR = 'To nie jest poprawny plik kopii Menu.';
 
 export type BackupShopping = {
@@ -18,21 +20,24 @@ export type BackupData = {
   pantry: string[];
   shopping: BackupShopping;
   weekPlan: WeekPlan;
+  products: Product[];
 };
 
 export type ParsedBackup =
   | { version: 1; dishes: Dish[] }
-  | ({ version: 2 } & Omit<BackupData, 'weekPlan'>)
-  | ({ version: 3 } & BackupData)
+  | ({ version: 2 } & Omit<BackupData, 'weekPlan' | 'products'>)
+  | ({ version: 3 } & Omit<BackupData, 'products'>)
+  | ({ version: 4 } & BackupData)
   | { error: string };
 
-type BackupPayloadV3 = {
+type BackupPayloadV4 = {
   app: typeof BACKUP_APP;
-  version: typeof BACKUP_VERSION_3;
+  version: typeof BACKUP_VERSION_4;
   dishes: Dish[];
   pantry: string[];
   shopping: BackupShopping;
   weekPlan: { slots: WeekPlan };
+  products: Product[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -77,6 +82,15 @@ function copyFilledSlots(plan: WeekPlan): WeekPlan {
   return slots;
 }
 
+function parseProducts(value: unknown): Product[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  // Odczyt pomija błędne i powtórzone produkty, a w kopii każdy taki to błąd pliku
+  const products = readProducts(value);
+  return products.length === value.length ? products : null;
+}
+
 function parseWeekPlan(
   value: unknown,
   dishIds: ReadonlySet<string>,
@@ -98,13 +112,14 @@ function parseWeekPlan(
 }
 
 export function createBackup(data: BackupData): string {
-  const payload: BackupPayloadV3 = {
+  const payload: BackupPayloadV4 = {
     app: BACKUP_APP,
-    version: BACKUP_VERSION_3,
+    version: BACKUP_VERSION_4,
     dishes: data.dishes.map((dish) => ({
       id: dish.id,
       name: dish.name,
       ingredients: [...dish.ingredients],
+      ...(dish.servings === undefined ? {} : { servings: dish.servings }),
     })),
     pantry: cleanStringList(data.pantry),
     shopping: {
@@ -113,6 +128,7 @@ export function createBackup(data: BackupData): string {
       custom: cleanStringList(data.shopping.custom),
     },
     weekPlan: { slots: copyFilledSlots(data.weekPlan) },
+    products: data.products,
   };
 
   return JSON.stringify(payload, null, 2);
@@ -135,7 +151,8 @@ export function parseBackup(text: string): ParsedBackup {
     parsed.app !== BACKUP_APP ||
     (version !== BACKUP_VERSION_1 &&
       version !== BACKUP_VERSION_2 &&
-      version !== BACKUP_VERSION_3) ||
+      version !== BACKUP_VERSION_3 &&
+      version !== BACKUP_VERSION_4) ||
     !Array.isArray(parsed.dishes)
   ) {
     return { error: INVALID_BACKUP_ERROR };
@@ -150,11 +167,19 @@ export function parseBackup(text: string): ParsedBackup {
     }
 
     seenIds.add(item.id);
-    dishes.push({
+    const dish: Dish = {
       id: item.id,
       name: item.name,
       ingredients: [...item.ingredients],
-    });
+    };
+    if (version === BACKUP_VERSION_4 && item.servings !== undefined) {
+      const servings = readServings(item.servings);
+      if (servings === undefined) {
+        return { error: INVALID_BACKUP_ERROR };
+      }
+      dish.servings = servings;
+    }
+    dishes.push(dish);
   }
 
   if (version === BACKUP_VERSION_1) {
@@ -193,7 +218,16 @@ export function parseBackup(text: string): ParsedBackup {
     return { error: INVALID_BACKUP_ERROR };
   }
 
-  return { version: 3, ...contents, weekPlan };
+  if (version === BACKUP_VERSION_3) {
+    return { version: 3, ...contents, weekPlan };
+  }
+
+  const products = parseProducts(parsed.products);
+  if (products === null) {
+    return { error: INVALID_BACKUP_ERROR };
+  }
+
+  return { version: 4, ...contents, weekPlan, products };
 }
 
 export function backupFileName(date: Date): string {

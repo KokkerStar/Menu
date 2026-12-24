@@ -58,7 +58,11 @@ import {
   PANTRY_STORAGE_KEY,
   savePantry,
 } from './storage/pantryStorage';
-import { loadProducts, saveProducts } from './storage/productStorage';
+import {
+  loadProducts,
+  PRODUCT_STORAGE_KEY,
+  saveProducts,
+} from './storage/productStorage';
 import { saveAllOrNothing } from './storage/saveAllOrNothing';
 import {
   loadShopping,
@@ -1538,6 +1542,7 @@ if (app) {
             custom: customItems,
           },
           weekPlan,
+          products,
         }),
       );
     },
@@ -1548,11 +1553,13 @@ if (app) {
       }
 
       if (parsed.version !== 1) {
-        const includesWeekPlan = parsed.version === 3;
+        const nextProducts = parsed.version === 4 ? parsed.products : null;
         const confirmed = window.confirm(
-          includesWeekPlan
-            ? `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}), lista zakupów i plan tygodnia zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}, pola planu: ${countPlannedSlots(parsed.weekPlan)}).`
-            : `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}) i lista zakupów zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}).`,
+          parsed.version === 4
+            ? `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}), lista zakupów, plan tygodnia i słownik produktów (${products.length}) zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}, pola planu: ${countPlannedSlots(parsed.weekPlan)}, produkty: ${parsed.products.length}).`
+            : parsed.version === 3
+              ? `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}), lista zakupów i plan tygodnia zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}, pola planu: ${countPlannedSlots(parsed.weekPlan)}).`
+              : `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}) i lista zakupów zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}).`,
         );
         if (!confirmed) {
           return null;
@@ -1562,9 +1569,10 @@ if (app) {
         const nextPantry = parsed.pantry;
         const nextSelectedIds = keepExisting(parsed.shopping.dishIds, nextDishes);
         const nextCustom = parsed.shopping.custom;
-        const nextWeekPlan = includesWeekPlan
-          ? parsed.weekPlan
-          : keepExistingDishes(weekPlan, nextDishes);
+        const nextWeekPlan =
+          parsed.version === 2
+            ? keepExistingDishes(weekPlan, nextDishes)
+            : parsed.weekPlan;
         const nextSplit = getSplitShoppingList(
           nextDishes,
           nextSelectedIds,
@@ -1581,6 +1589,7 @@ if (app) {
             PANTRY_STORAGE_KEY,
             SHOPPING_STORAGE_KEY,
             WEEK_PLAN_STORAGE_KEY,
+            PRODUCT_STORAGE_KEY,
           ],
           () => {
             saveDishes(window.localStorage, nextDishes);
@@ -1591,6 +1600,9 @@ if (app) {
               custom: nextCustom,
             });
             saveWeekPlan(window.localStorage, nextWeekPlan);
+            if (nextProducts !== null) {
+              saveProducts(window.localStorage, nextProducts);
+            }
           },
         );
         if (!saved) {
@@ -1603,6 +1615,11 @@ if (app) {
         customItems = nextCustom;
         bought = nextBought;
         weekPlan = nextWeekPlan;
+        if (nextProducts !== null) {
+          products = nextProducts;
+          closeProductForm();
+          productsPanel.update(products);
+        }
         editingId = null;
         editDraft = null;
         closeCookedPanel();
@@ -1616,9 +1633,13 @@ if (app) {
         updateMenu();
         updateShoppingList(nextSplit);
         updateWeekPlan();
-        return includesWeekPlan
-          ? `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów i plan tygodnia.`
-          : `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów. Starsza kopia nie zawiera planu tygodnia.`;
+        const loadedText = `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów`;
+        if (nextProducts !== null) {
+          return `${loadedText}, plan tygodnia i słownik produktów: ${nextProducts.length}.`;
+        }
+        return parsed.version === 3
+          ? `${loadedText} i plan tygodnia. Starsza kopia nie zawiera słownika produktów ani porcji.`
+          : `${loadedText}. Starsza kopia nie zawiera słownika produktów, porcji ani planu tygodnia.`;
       }
 
       const confirmed = window.confirm(
@@ -1678,7 +1699,7 @@ if (app) {
       updateMenu();
       updateShoppingList(nextSplit);
       updateWeekPlan();
-      return `Wczytano dania: ${nextDishes.length}. Starsza kopia zawiera tylko dania, bez planu tygodnia.`;
+      return `Wczytano dania: ${nextDishes.length}. Starsza kopia zawiera tylko dania, bez słownika produktów, porcji i planu tygodnia.`;
     },
   });
 
@@ -1792,7 +1813,7 @@ if (app) {
   const productsDescription = document.createElement('p');
   productsDescription.className = 'backup-description';
   productsDescription.textContent =
-    'Produkty z kaloriami z etykiety, zapisane w tej przeglądarce. Kopia zapasowa nie zawiera jeszcze słownika ani liczby porcji.';
+    'Produkty z kaloriami z etykiety, zapisane w tej przeglądarce.';
   const productsOpenButton = document.createElement('button');
   productsOpenButton.type = 'button';
   productsOpenButton.className = 'backup-button products-open';
