@@ -1343,6 +1343,8 @@ if (app) {
         renderCurrentCookedPanel(panelContainer, cookingDish);
       }
     }
+
+    randomPick.refresh();
   };
 
   renderSearchBar(searchContainer, (nextQuery) => {
@@ -1350,7 +1352,7 @@ if (app) {
     updateMenu();
   });
 
-  renderRandomPick(randomPickContainer, getVisibleDishes);
+  const randomPick = renderRandomPick(randomPickContainer, getVisibleDishes);
   updateMenu();
   updateShoppingList(initialSplit);
   updateWeekPlan();

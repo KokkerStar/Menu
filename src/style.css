@@ -306,14 +306,53 @@ h1 {
 }
 
 .random-pick-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
   padding: 0.9rem 1rem;
   background-color: var(--bg-page);
   border: 1px solid var(--border-card);
   border-radius: 0.5rem;
 }
 
-.random-pick-result:empty {
+.random-pick-result[hidden],
+.random-pick-close[hidden] {
   display: none;
+}
+
+.random-pick-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.random-pick-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  /* Przysuwa przycisk do rogu karty */
+  margin: -0.6rem -0.7rem -0.6rem 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--text-primary);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.random-pick-close:hover {
+  border-color: var(--text-muted);
+}
+
+.random-pick-close:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: -2px;
 }
 
 .random-pick-title {
@@ -321,7 +360,6 @@ h1 {
   font-size: 1rem;
   line-height: 1.4;
   color: var(--text-primary);
-  overflow-wrap: break-word;
 }
 
 .random-pick-name {
@@ -335,7 +373,6 @@ h1 {
   font-size: 0.9rem;
   line-height: 1.5;
   color: var(--text-muted);
-  overflow-wrap: break-word;
 }
 
 .random-pick-empty {
