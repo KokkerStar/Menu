@@ -27,7 +27,7 @@ function validV2Payload(
 }
 
 describe('createBackup and parseBackup', () => {
-  it('round-trips version 2 data preserving order and Polish characters', () => {
+  it('round-trips version 3 data preserving order and Polish characters', () => {
     const dishes: Dish[] = [
       {
         id: 'dish-1',
@@ -53,19 +53,24 @@ describe('createBackup and parseBackup', () => {
         bought: ['twaróg', 'biała kiełbasa'],
         custom: ['ręcznik papierowy', 'płyn do naczyń'],
       },
+      weekPlan: {
+        'mon-lunch': 'dish-1',
+        'wed-dinner': 'dish-2',
+        'sun-breakfast': 'dish-1',
+      },
     };
 
     const json = createBackup(data);
 
     expect(json).toContain('\n  "app": "menu"');
-    expect(json).toContain('\n  "version": 2');
+    expect(json).toContain('\n  "version": 3');
     expect(parseBackup(json)).toEqual({
-      version: 2,
+      version: 3,
       ...data,
     });
   });
 
-  it('round-trips empty lists in version 2', () => {
+  it('round-trips empty lists and an empty week plan in version 3', () => {
     const emptyData: BackupData = {
       dishes: [],
       pantry: [],
@@ -74,12 +79,13 @@ describe('createBackup and parseBackup', () => {
         bought: [],
         custom: [],
       },
+      weekPlan: {},
     };
 
     const json = createBackup(emptyData);
 
     expect(parseBackup(json)).toEqual({
-      version: 2,
+      version: 3,
       ...emptyData,
     });
   });
@@ -209,11 +215,12 @@ describe('createBackup and parseBackup', () => {
         bought: ['  ', 'chleb', 'chleb'],
         custom: ['kawa', '\t', 'kawa', 'cukier'],
       },
+      weekPlan: { 'mon-lunch': '', 'tue-lunch': 'd1' },
     });
 
     expect(JSON.parse(created)).toEqual({
       app: 'menu',
-      version: 2,
+      version: 3,
       dishes: [],
       pantry: ['sól', 'pieprz'],
       shopping: {
@@ -221,6 +228,7 @@ describe('createBackup and parseBackup', () => {
         bought: ['chleb'],
         custom: ['kawa', 'cukier'],
       },
+      weekPlan: { slots: { 'tue-lunch': 'd1' } },
     });
   });
 
@@ -249,7 +257,7 @@ describe('createBackup and parseBackup', () => {
     ).toEqual({ error: INVALID_BACKUP_ERROR });
 
     expect(
-      parseBackup(JSON.stringify(validV2Payload({ version: 3 }))),
+      parseBackup(JSON.stringify(validV2Payload({ version: 4 }))),
     ).toEqual({ error: INVALID_BACKUP_ERROR });
 
     expect(
@@ -458,6 +466,79 @@ describe('createBackup and parseBackup', () => {
         ).toEqual({ error: INVALID_BACKUP_ERROR });
       }
     }
+  });
+});
+
+describe('week plan in version 3', () => {
+  const dishes: Dish[] = [{ id: 'd1', name: 'Omlet', ingredients: ['jajka'] }];
+
+  function parseV3(overrides: Record<string, unknown>) {
+    return parseBackup(
+      JSON.stringify(
+        validV2Payload({
+          version: 3,
+          dishes,
+          weekPlan: { slots: {} },
+          ...overrides,
+        }),
+      ),
+    );
+  }
+
+  it('skips slots whose dish is not in the file', () => {
+    expect(
+      parseV3({
+        weekPlan: {
+          slots: { 'mon-lunch': 'd1', 'tue-lunch': 'brak', 'wed-lunch': '' },
+        },
+      }),
+    ).toMatchObject({ version: 3, weekPlan: { 'mon-lunch': 'd1' } });
+    expect(
+      parseV3({ weekPlan: { slots: { 'tue-lunch': 'brak' } } }),
+    ).toMatchObject({ version: 3, weekPlan: {} });
+  });
+
+  it('returns error when weekPlan or slots is missing or not a plain object', () => {
+    for (const weekPlan of [
+      undefined,
+      null,
+      [],
+      'plan',
+      {},
+      { slots: null },
+      { slots: [] },
+      { slots: 'mon-lunch' },
+    ]) {
+      expect(parseV3({ weekPlan })).toEqual({ error: INVALID_BACKUP_ERROR });
+    }
+  });
+
+  it('returns error for an unknown slot or a value that is not a string', () => {
+    for (const slots of [
+      { 'mon-brunch': 'd1' },
+      { 'mon-lunch': 'd1', toString: 'd1' },
+      { 'mon-lunch': 1 },
+      { 'mon-lunch': null },
+      { 'mon-lunch': ['d1'] },
+    ]) {
+      expect(parseV3({ weekPlan: { slots } })).toEqual({
+        error: INVALID_BACKUP_ERROR,
+      });
+    }
+  });
+
+  it('validates the version 2 fields in version 3 too', () => {
+    expect(parseV3({ pantry: null })).toEqual({ error: INVALID_BACKUP_ERROR });
+    expect(parseV3({ shopping: {} })).toEqual({ error: INVALID_BACKUP_ERROR });
+  });
+
+  it('does not read a week plan from version 2 files', () => {
+    const result = parseV3({
+      version: 2,
+      weekPlan: { slots: { 'mon-lunch': 'd1' } },
+    });
+    expect(result).toMatchObject({ version: 2 });
+    expect(result).not.toHaveProperty('weekPlan');
   });
 });
 

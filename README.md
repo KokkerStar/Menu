@@ -6,9 +6,15 @@ Strona jest dostępna pod adresem: <https://kokkerstar.github.io/Menu/>
 
 Po pierwszym otwarciu z internetem Menu działa także bez dostępu do sieci, a przy połączeniu z internetem pobiera najnowszą wersję.
 
+## Plan tygodnia
+
+Ikona kalendarza otwiera plan posiłków od poniedziałku do niedzieli: śniadanie, obiad i kolacja. Danie wybiera się kliknięciem pola, a na komputerze można je też przeciągnąć myszą. Składniki zaplanowanych dań same trafiają na listę zakupów, po odjęciu tego, co jest w „Mam w domu”.
+
 ## Przechowywanie danych
 
 Wszystkie dania są zapisywane wyłącznie lokalnie w przeglądarce (`localStorage`) na danym urządzeniu. Aplikacja nie korzysta z serwera ani logowania, więc dane nie synchronizują się między urządzeniami ani przeglądarkami.
+
+Kopia zapasowa (**Ustawienia** → **„Pobierz kopię”**) obejmuje dania, „Mam w domu”, listę zakupów i plan tygodnia. Starsze pliki kopii nadal można wczytać. Nie zawierają one planu, więc obecny plan zostaje, a znikają z niego tylko dania, których nie ma w pliku.
 
 ## Menu na telefonie
 

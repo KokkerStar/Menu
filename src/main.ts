@@ -1506,6 +1506,7 @@ if (app) {
             bought,
             custom: customItems,
           },
+          weekPlan,
         }),
       );
     },
@@ -1515,9 +1516,12 @@ if (app) {
         return parsed.error;
       }
 
-      if (parsed.version === 2) {
+      if (parsed.version !== 1) {
+        const includesWeekPlan = parsed.version === 3;
         const confirmed = window.confirm(
-          `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}) i lista zakupów zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}).`,
+          includesWeekPlan
+            ? `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}), lista zakupów i plan tygodnia zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}, pola planu: ${countPlannedSlots(parsed.weekPlan)}).`
+            : `Wczytać kopię? Obecne dania (${dishes.length}), „Mam w domu” (${pantry.length}) i lista zakupów zostaną zastąpione danymi z pliku (dania: ${parsed.dishes.length}, w domu: ${parsed.pantry.length}).`,
         );
         if (!confirmed) {
           return null;
@@ -1527,7 +1531,9 @@ if (app) {
         const nextPantry = parsed.pantry;
         const nextSelectedIds = keepExisting(parsed.shopping.dishIds, nextDishes);
         const nextCustom = parsed.shopping.custom;
-        const nextWeekPlan = keepExistingDishes(weekPlan, nextDishes);
+        const nextWeekPlan = includesWeekPlan
+          ? parsed.weekPlan
+          : keepExistingDishes(weekPlan, nextDishes);
         const nextSplit = getSplitShoppingList(
           nextDishes,
           nextSelectedIds,
@@ -1579,7 +1585,9 @@ if (app) {
         updateMenu();
         updateShoppingList(nextSplit);
         updateWeekPlan();
-        return `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów.`;
+        return includesWeekPlan
+          ? `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów i plan tygodnia.`
+          : `Wczytano dania: ${nextDishes.length}, w domu: ${nextPantry.length}, lista zakupów. Starsza kopia nie zawiera planu tygodnia.`;
       }
 
       const confirmed = window.confirm(
@@ -1639,7 +1647,7 @@ if (app) {
       updateMenu();
       updateShoppingList(nextSplit);
       updateWeekPlan();
-      return `Wczytano dania: ${nextDishes.length}. Starsza kopia zawiera tylko dania.`;
+      return `Wczytano dania: ${nextDishes.length}. Starsza kopia zawiera tylko dania, bez planu tygodnia.`;
     },
   });
 
