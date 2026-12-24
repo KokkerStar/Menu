@@ -1950,4 +1950,7 @@ if (app) {
   app.replaceChildren(page);
 }
 
+// Safari na iPhonie pokazuje stan :active dopiero, gdy strona słucha dotyku.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 registerServiceWorker();
